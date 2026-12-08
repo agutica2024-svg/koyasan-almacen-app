@@ -1,0 +1,17 @@
+{
+  "name": "Koyasan Almacén",
+  "short_name": "Koyasan",
+  "description": "Gestión de almacén y producción de cocina de Koyasan Foods",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#ffffff",
+  "theme_color": "#c8283f",
+  "lang": "es",
+  "icons": [
+    {"src": "android-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "android-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}
