@@ -17,7 +17,7 @@
     try{ localStorage.getItem("x"); st.push("almacenamiento=ok"); }catch(x){ st.push("almacenamiento=bloqueado"); }
     try{ st.push("poll="+(typeof poll)+" busy="+busy+" store="+(store===null?"null":typeof store)); }catch(x){ st.push("poll=sin definir (el script principal no arranco)"); }
     try{ var sc=document.scripts, k, t, ln, i2; for(k=0;k<sc.length;k++){ t=sc[k].textContent||""; if(t.length>100000){ ln=t.split("\n"); st.push("script"+k+" len="+t.length+" lineas="+ln.length); for(i2=1187;i2<=1189;i2++){ st.push("L"+(i2+1)+"="+JSON.stringify((ln[i2]||"").slice(0,70))); } } } var dl=document.documentElement.outerHTML.split("\n"); st.push("doc lineas="+dl.length+" D1189="+JSON.stringify((dl[1188]||"").slice(0,70))); }catch(x){ st.push("diag2 err "+x.message); }
-    st.push("version v23 (08/12/2026)");
+    st.push("version v24 (08/12/2026)");
     b.innerHTML='<p class="sub" style="margin:0 0 6px"><b>Diagnóstico de arranque</b></p><p class="sub" style="margin:0;word-break:break-word">'+esc(errs.join(" | ")||"sin errores de script")+'<br>'+esc(st.join(" · "))+'</p>';
   },6000);
 })();
@@ -487,6 +487,54 @@ body.ef-foco::after{content:"";position:fixed;inset:0;pointer-events:none;z-inde
 #ajustes .acentos button[data-acento=""]{background:conic-gradient(#e8384f,#2563eb,#16a34a,#ca8a04,#e8384f);font-size:0}
 #ajustes h4{margin:16px 0 4px;font-size:14px}
 body.noanim::before,body.noanim::after{animation:none !important}
+
+/* ===== v24: modo compacto para móviles ===== */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+#ajustes .admin-movil{display:none}
+@media(max-width:760px){
+  body{font-size:14px;line-height:1.45}
+  header{padding:calc(8px + env(safe-area-inset-top,0px)) 10px 6px}
+  .hbar{margin-bottom:6px}
+  #btn-audit,#btn-manten{display:none !important}
+  #ajustes .admin-movil{display:block}
+  nav{gap:5px;padding-bottom:4px}
+  nav button{padding:6px 11px;font-size:12.5px;min-height:34px}
+  main{padding:10px 8px 60px}
+  .hero{min-height:0;margin-bottom:12px}
+  .hero img{height:120px}
+  .hero-inner{padding:14px 14px 16px}
+  .hero-inner .tag{font-size:12px;padding:5px 12px;margin-bottom:10px}
+  .hero-inner h2{font-size:16.5px}
+  .hero-inner p{font-size:12.5px}
+  .cards{grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:12px}
+  .card{padding:10px 12px}
+  .card .n{font-size:20px}
+  .card .l{font-size:10.5px}
+  .card .more{font-size:10.5px;margin-top:3px}
+  section.panel{padding:13px 12px;margin-bottom:12px}
+  section.panel h2{font-size:15px}
+  section.panel .sub,.hint{font-size:12px}
+  label{font-size:11.5px}
+  .btn{padding:9px 16px;font-size:13px;margin-top:10px}
+  .btn.grande{padding:12px 16px;font-size:14.5px}
+  .btn.ghost{padding:6px 10px;font-size:12px}
+  input,select,textarea{padding:8px 10px;min-height:40px}
+  .paso{grid-template-columns:28px 1fr;gap:9px}
+  .paso .num{width:28px;height:28px;font-size:13px}
+  .fotos-btns .btn{flex:1 1 140px;margin:0}
+  table{font-size:12px}
+  th{font-size:10.5px;padding:6px 5px}
+  td{padding:7px 5px}
+  .presencia img{max-width:150px}
+  .modalbox{padding:16px}
+  #ajustes .caja{padding:14px 12px calc(14px + env(safe-area-inset-bottom,0px))}
+  #ajustes h3{font-size:16px}
+  #ajustes .est{padding:8px;font-size:12.5px}
+  #ajustes .seg button{min-height:36px;font-size:12.5px;padding:5px 8px}
+  #ajustes .acentos{grid-template-columns:repeat(7,1fr)}
+  #ajustes .acentos button{height:32px}
+}
+#ajustes .acciones{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 4px}
 </style>
 </head>
 <body>
@@ -939,7 +987,7 @@ HAR001;Harina de trigo;KG;25;1;50;SEC-P1-E1-1;L2409;2027-03-01;125"></textarea>
     <div class="hoja-ruta" id="hoja-ruta" style="display:none"></div>
   </div>
 
-<p class="hint" style="text-align:center;margin-top:28px">Koyasan Foods · versión v23 (08/12/2026) · FEFO automático · Producción cocina</p>
+<p class="hint" style="text-align:center;margin-top:28px">Koyasan Foods · versión v24 (08/12/2026) · FEFO automático · Producción cocina</p>
 </main>
 <div id="auditoria" style="display:none;position:fixed;inset:0;z-index:55;background:rgba(31,42,36,.5);align-items:center;justify-content:center;padding:18px">
   <div style="background:#fff;border-radius:18px;max-width:720px;width:100%;max-height:85vh;display:flex;flex-direction:column;box-shadow:var(--shadow)">
@@ -3171,6 +3219,7 @@ function aplicarEstilo(id,guardar){ if(!ESTILOS.some(e=>e[0]===id)) id="sobrio";
   const box=document.createElement("div"); box.id="ajustes";
   box.innerHTML='<div class="caja"><h3>Ajustes</h3><p class="sub2">Aspecto de la p\u00e1gina para todo el equipo.</p><p class="solo-admin">Solo el administrador principal puede cambiarlo; se aplica en todos los m\u00f3viles y ordenadores.</p><div class="rej">'+
     ESTILOS.map(e=>'<button type="button" class="est" data-est="'+e[0]+'"><span class="pal">'+e[2].map(c=>'<i style="background:'+c+'"></i>').join("")+'</span>'+e[1]+'</button>').join("")+'</div>'+
+    '<div class="admin-movil"><h4>Administraci\u00f3n</h4><div class="acciones"><button type="button" class="btn ghost" data-proxy="btn-audit">Registro de actividad</button><button type="button" class="btn ghost" data-proxy="btn-manten">Cerrar / reabrir acceso</button></div></div>'+
     '<h4>Color de acento</h4><div class="acentos">'+ACENTOS.map(a=>'<button type="button" title="'+a[1]+'" aria-label="'+a[1]+'" data-acento="'+a[0]+'"'+(a[0]?' style="background:'+a[0]+'"':'')+'></button>').join("")+'</div>'+
     '<div style="margin-top:12px">'+AJ_OPC.map(o=>'<div class="opc"><b>'+o[1]+'</b><div class="seg">'+o[2].map(v=>'<button type="button" data-opc="'+o[0]+'" data-val="'+v[0]+'">'+v[1]+'</button>').join("")+'</div></div>').join("")+'</div>'+
     '<div class="pie"><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn ghost" data-sorp="1">Sorpr\u00e9ndeme</button><button type="button" class="btn ghost" data-reset="1">Restablecer</button></div><button type="button" class="btn" data-cerrar="1">Listo</button></div></div>';
@@ -3180,6 +3229,7 @@ function aplicarEstilo(id,guardar){ if(!ESTILOS.some(e=>e[0]===id)) id="sobrio";
   box.onclick=ev=>{
     if(ev.target===box){ cerrar(); return; }
     const b=ev.target.closest("button"); if(!b) return;
+    if(b.dataset.proxy){ cerrar(); const t=document.getElementById(b.dataset.proxy); if(t) t.click(); return; }
     if(b.hasAttribute("data-acento")){ AJ.acento=b.getAttribute("data-acento"); }
     else if(b.dataset.est){ AJ.estilo=b.dataset.est; }
     else if(b.dataset.opc){ AJ[b.dataset.opc]=b.dataset.val; }
