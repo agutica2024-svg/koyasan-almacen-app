@@ -17,7 +17,7 @@
     try{ localStorage.getItem("x"); st.push("almacenamiento=ok"); }catch(x){ st.push("almacenamiento=bloqueado"); }
     try{ st.push("poll="+(typeof poll)+" busy="+busy+" store="+(store===null?"null":typeof store)); }catch(x){ st.push("poll=sin definir (el script principal no arranco)"); }
     try{ var sc=document.scripts, k, t, ln, i2; for(k=0;k<sc.length;k++){ t=sc[k].textContent||""; if(t.length>100000){ ln=t.split("\n"); st.push("script"+k+" len="+t.length+" lineas="+ln.length); for(i2=1187;i2<=1189;i2++){ st.push("L"+(i2+1)+"="+JSON.stringify((ln[i2]||"").slice(0,70))); } } } var dl=document.documentElement.outerHTML.split("\n"); st.push("doc lineas="+dl.length+" D1189="+JSON.stringify((dl[1188]||"").slice(0,70))); }catch(x){ st.push("diag2 err "+x.message); }
-    st.push("version v22 (08/12/2026)");
+    st.push("version v23 (08/12/2026)");
     b.innerHTML='<p class="sub" style="margin:0 0 6px"><b>Diagnóstico de arranque</b></p><p class="sub" style="margin:0;word-break:break-word">'+esc(errs.join(" | ")||"sin errores de script")+'<br>'+esc(st.join(" · "))+'</p>';
   },6000);
 })();
@@ -794,7 +794,7 @@ HAR001;Harina de trigo;KG;25;1;50;SEC-P1-E1-1;L2409;2027-03-01;125"></textarea>
     </section>
     <section class="panel">
       <h2>Material en cocina</h2>
-      <p class="sub">Todo lo que ha salido del almacén en pedidos de cocina y todavía no se ha gastado ni devuelto. Ordenado por FEFO dentro de cada producto.</p>
+      <p class="sub">Lo que ha salido del almacén en pedidos de cocina de los <b>últimos 7 días</b> y todavía no se ha gastado ni devuelto. Ordenado por FEFO dentro de cada producto.</p>
       <table id="t-coc"><thead><tr><th>Producto</th><th>Lote</th><th>Caduca</th><th>Pedido</th><th>Entregado</th><th>Usado</th><th>Devuelto</th><th>Queda en cocina</th></tr></thead><tbody></tbody></table>
       <div class="empty" id="e-coc" style="display:none">No hay material pendiente en cocina.</div>
     </section>
@@ -939,7 +939,7 @@ HAR001;Harina de trigo;KG;25;1;50;SEC-P1-E1-1;L2409;2027-03-01;125"></textarea>
     <div class="hoja-ruta" id="hoja-ruta" style="display:none"></div>
   </div>
 
-<p class="hint" style="text-align:center;margin-top:28px">Koyasan Foods · versión v22 (08/12/2026) · FEFO automático · Producción cocina</p>
+<p class="hint" style="text-align:center;margin-top:28px">Koyasan Foods · versión v23 (08/12/2026) · FEFO automático · Producción cocina</p>
 </main>
 <div id="auditoria" style="display:none;position:fixed;inset:0;z-index:55;background:rgba(31,42,36,.5);align-items:center;justify-content:center;padding:18px">
   <div style="background:#fff;border-radius:18px;max-width:720px;width:100%;max-height:85vh;display:flex;flex-direction:column;box-shadow:var(--shadow)">
@@ -3326,9 +3326,10 @@ const puedeRecibir=()=>["almacen","superusuario"].includes(rolActual());
 function diaLocal(iso){ const d=new Date(iso); if(isNaN(d)) return ""; return new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,10); }
 function horaLocal(iso){ const d=new Date(iso); return isNaN(d)?"":d.toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"}); }
 const normLote=s=>String(s||"").toUpperCase().replace(/[\s\-\._\/]/g,"");
+const DIAS_EN_COCINA=7; // lo pedido hace más de una semana se da por gastado
 function lineasEnCocina(){
-  const out=[];
-  pedidos.filter(p=>!anulado(p)).forEach(p=>(p.lineas||[]).forEach((l,i)=>{
+  const out=[], desde=Date.now()-DIAS_EN_COCINA*864e5;
+  pedidos.filter(p=>!anulado(p)&&new Date(p.fecha).getTime()>=desde).forEach(p=>(p.lineas||[]).forEach((l,i)=>{
     if(l.devuelta) return;
     const pr=productos.find(x=>x.id===l.id_producto);
     const ent=r3(l.cantidad_base!=null?l.cantidad_base:(l.cantidad||0)*(pr?perCaja(pr):1));
@@ -3351,7 +3352,7 @@ function rellenarSelectCocina(sel,items){
 function itemDe(key){ return lineasEnCocina().find(x=>x.key===key)||null; }
 function actualizarFormCons(){
   const it=itemDe($("#cons-linea").value), items=conSaldo();
-  const med=$("#cons-medida"), prevMed=med.value; med.innerHTML=UNIT_OPTS(it&&it.pr); if(prevMed) med.value=prevMed; if(!med.value) med.value="base";
+  const med=$("#cons-medida"), prevMed=med.value; med.innerHTML=UNIT_OPTS(it&&it.pr); med.value=med.dataset.usr&&prevMed?prevMed:"base";
   const f=it&&primeroFefo(items,it.l.id_producto);
   const ok=!!(it&&f&&f.key===it.key);
   $("#cons-ok").classList.toggle("show",ok);
@@ -3360,7 +3361,9 @@ function actualizarFormCons(){
   else { w.textContent=""; w.classList.remove("show"); }
   $("#cons-queda").textContent=it?("En cocina quedan "+(it.pr?fmtStock(it.queda,it.pr):it.queda)+" de este lote."):"";
 }
-function actualizarFormDev(){ const it=itemDe($("#dev-linea").value), med=$("#dev-medida"), pv=med.value; med.innerHTML=UNIT_OPTS(it&&it.pr); if(pv) med.value=pv; if(!med.value) med.value="base"; }
+function actualizarFormDev(){ const it=itemDe($("#dev-linea").value), med=$("#dev-medida"), pv=med.value; med.innerHTML=UNIT_OPTS(it&&it.pr); med.value=med.dataset.usr&&pv?pv:"base"; }
+$("#cons-medida").addEventListener("change",e=>{ e.target.dataset.usr=1; });
+$("#dev-medida").addEventListener("change",e=>{ e.target.dataset.usr=1; });
 function previewFoto(input,img){
   const fl=input.files&&input.files[0];
   if(img.dataset.u){ URL.revokeObjectURL(img.dataset.u); img.dataset.u=""; }
@@ -3408,7 +3411,7 @@ $("#f-cons").addEventListener("submit",async e=>{
       cantidad_base:base,unidad:it.pr.unidad,txt:fmtStock(base,it.pr),lote_leido:leido,lote_no_coincide:loteNoCoincide,
       fuera_fefo:!!motivoFefo,motivo_fefo:motivoFefo,foto_producto:idP,foto_lote:idL,obs:String(f.get("obs")||"").trim()});
     registrar("Consumo en cocina",it.l.nombre+" · lote "+it.l.lote+" · "+fmtStock(base,it.pr)+(motivoFefo?" · fuera de FEFO: "+motivoFefo:"")+(loteNoCoincide?" · etiqueta: "+leido:""));
-    e.target.reset(); $("#cons-medida").value="base"; actualizarFormCons(); ["#cons-prev-prod","#cons-prev-lote"].forEach(s=>{ const im=$(s); im.removeAttribute("src"); im.style.display="none"; }); textoFotosCons();
+    e.target.reset(); delete $("#cons-medida").dataset.usr; $("#cons-medida").value="base"; actualizarFormCons(); ["#cons-prev-prod","#cons-prev-lote"].forEach(s=>{ const im=$(s); im.removeAttribute("src"); im.style.display="none"; }); textoFotosCons();
     toast("Consumo registrado");
   }catch(err){ toast("No se pudo guardar: "+((err&&err.message)||err)); }
   btn.disabled=false; btn.textContent="Registrar consumo";
@@ -3426,7 +3429,7 @@ $("#f-dev").addEventListener("submit",async e=>{
     id_pedido:it.p.id,linea:it.i,id_entrada:it.l.id_entrada,id_producto:it.l.id_producto,nombre:it.l.nombre,lote:it.l.lote,caducidad:it.l.caducidad||"",
     cantidad_base:base,unidad:it.pr.unidad,txt:fmtStock(base,it.pr),motivo:String(f.get("motivo")||""),foto_producto:idF});
   registrar("Devolución de cocina enviada",it.l.nombre+" · lote "+it.l.lote+" · "+fmtStock(base,it.pr)+" · "+f.get("motivo"));
-  e.target.reset(); $("#dev-medida").value="base"; $("#dev-foto-txt").textContent="Sin foto"; toast("Devolución enviada: falta que almacén la reciba");
+  e.target.reset(); delete $("#dev-medida").dataset.usr; $("#dev-medida").value="base"; $("#dev-foto-txt").textContent="Sin foto"; toast("Devolución enviada: falta que almacén la reciba");
 });
 async function recibirDevolucion(id){
   const m=produccion.find(x=>x.id===id); if(!m||m.estado!=="pendiente") return;
