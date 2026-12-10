@@ -536,21 +536,27 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 }
 #ajustes .acciones{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 4px}
 
-/* v25: añadir solo productos */
-.sp-tabla th{font-size:11px;text-transform:uppercase;letter-spacing:.06em;text-align:left;padding:6px 4px;color:var(--muted,#667)}
-.sp-tabla td{padding:4px}
+/* v25: añadir productos */
+.sp-tabla{min-width:0!important;border-collapse:separate}
+.sp-tabla thead{display:none}
+.sp-tabla tbody{display:block}
+.sp-tabla tr{display:grid;grid-template-columns:140px 110px minmax(180px,2fr) 110px 1fr 1fr 1fr;gap:8px 10px;padding:12px;margin-bottom:10px;border:1px solid var(--line);border-radius:12px;align-items:end}
+.sp-tabla td{padding:0;border:0!important}
+.sp-tabla td[data-l]::before{content:attr(data-l);display:block;font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted,#667);margin:0 0 3px}
+.sp-tabla td.sp-st{grid-column:span 1}
+.sp-tabla td.sp-st:nth-child(8){grid-column:1 / span 2}
+.sp-tabla td.sp-st:nth-child(9){grid-column:3}
+.sp-tabla td.sp-st:nth-child(10){grid-column:4 / span 2}
+.sp-tabla td.sp-st:nth-child(11){grid-column:6}
+.sp-tabla td:last-child{grid-column:7;text-align:right}
 .sp-tabla input,.sp-tabla select{width:100%;min-width:0;padding:8px;border:1px solid var(--line);border-radius:var(--radius-sm,8px);background:#fff;color:var(--ink);font:inherit}
-.sp-tabla td:nth-child(3){min-width:200px}
-@media (min-width:701px){.sp-tabla td:nth-child(1){min-width:135px}.sp-tabla td:nth-child(4){min-width:100px}}
-.sp-tabla .sp-x{background:none;border:0;font-size:18px;cursor:pointer;color:var(--warn,#c33)}
+.sp-tabla td.sp-st input{background:color-mix(in srgb,var(--line) 25%,#fff)}
+.sp-tabla .sp-x{background:none;border:0;font-size:18px;cursor:pointer;color:var(--warn,#c33);padding:8px}
 @media (max-width:700px){
-  .sp-tabla{min-width:0!important}
-  .sp-tabla thead{display:none}
-  .sp-tabla tr{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:10px;margin-bottom:10px;border:1px solid var(--line);border-radius:12px}
-  .sp-tabla td{padding:0}
-  .sp-tabla td:nth-child(3){grid-column:1/-1;min-width:0}
-  .sp-tabla td[data-l]::before{content:attr(data-l);display:block;font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted,#667);margin:0 0 2px}
-  .sp-tabla td:last-child{grid-column:1/-1;text-align:right}
+  .sp-tabla tr{grid-template-columns:1fr 1fr;gap:6px}
+  .sp-tabla td:nth-child(3){grid-column:1/-1}
+  .sp-tabla td.sp-st:nth-child(n){grid-column:auto}
+  .sp-tabla td:last-child{grid-column:1/-1}
 }
 </style>
 </head>
@@ -725,10 +731,10 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
       <div id="ej-resultado" style="margin-top:14px"></div>
     </section>
     <section class="panel" id="sp-panel">
-      <h2>Añadir solo productos (sin stock)</h2>
-      <p class="sub">Para dar de alta productos nuevos en el catálogo sin meter lotes ni cantidades. Elige la cámara y el código se pone solo. El stock se añade después, desde Entradas.</p>
-      <div style="overflow-x:auto"><table class="sp-tabla" style="width:100%;min-width:760px">
-        <thead><tr><th>Cámara</th><th>Código</th><th>Nombre del producto</th><th>Unidad</th><th>Contenido envase</th><th>Envases/caja</th><th>Stock mínimo</th><th></th></tr></thead>
+      <h2>Añadir productos (con o sin stock)</h2>
+      <p class="sub">Elige la cámara y el código se pone solo. Las columnas de <b>stock</b> (ubicación, lote, caducidad y cantidad) son opcionales: si las dejas vacías se crea solo el producto; si las rellenas, se crea también su stock. La ubicación puede ser una libre o una nueva con el formato <code>SEC-P1-E1-1</code>.</p><datalist id="sp-ubis"></datalist>
+      <div style="overflow-x:auto"><table class="sp-tabla" style="width:100%">
+        <thead><tr><th>Cámara</th><th>Código</th><th>Nombre del producto</th><th>Unidad</th><th>Contenido envase</th><th>Envases/caja</th><th>Stock mínimo</th><th class="sp-st">Ubicación</th><th class="sp-st">Lote</th><th class="sp-st">Caducidad</th><th class="sp-st">Cantidad (kg/L/uds)</th><th></th></tr></thead>
         <tbody id="sp-filas"></tbody>
       </table></div>
       <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">
@@ -901,6 +907,19 @@ HAR001;Harina de trigo;KG;25;1;50;SEC-P1-E1-1;L2409;2027-03-01;125"></textarea>
 
   <div class="view" id="v-usuarios">
     <div class="cards" id="adm-cards"></div>
+    <section class="panel" id="panel-corregir">
+      <h2>Corregir inventario (errores de registro)</h2>
+      <p class="sub">Busca cualquier lote del almacén y corrige lo que se registró mal: producto, lote, caducidad, ubicación o cantidades. Si una entrada se metió por error y no ha tenido movimientos, la puedes eliminar. Todo queda apuntado en el registro con tu nombre y el motivo.</p>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px">
+        <input id="cor-q" placeholder="Buscar producto, código, lote o ubicación…" style="flex:1;min-width:220px">
+        <select id="cor-f" style="min-width:170px"><option value="stock">Solo lotes con stock</option><option value="todos">Todos los lotes</option></select>
+      </div>
+      <div style="overflow-x:auto"><table id="t-cor"><thead><tr><th>Producto</th><th>Lote</th><th>Ubicación</th><th>Caducidad</th><th>Recibido</th><th>Queda</th><th>Entrada</th><th></th></tr></thead><tbody></tbody></table></div>
+      <div class="empty" id="e-cor" style="display:none">No hay lotes que coincidan.</div>
+      <h3 style="margin:18px 0 6px;font-size:15px">Últimas correcciones de stock</h3>
+      <div style="overflow-x:auto"><table id="t-cor-h"><thead><tr><th>Fecha</th><th>Usuario</th><th>Producto</th><th>Lote</th><th>Cambio</th><th>Motivo</th></tr></thead><tbody></tbody></table></div>
+      <div class="empty" id="e-cor-h" style="display:none">Todavía no hay correcciones.</div>
+    </section>
     <section class="panel" id="panel-compartir" style="display:none">
       <h2>Compartir la aplicación</h2>
       <p class="sub">Solo tú, como administrador principal, ves esta sección. Quien reciba el enlace tendrá que crear su cuenta y esperar a que le asignes un perfil: el enlace solo no da acceso a nada.</p>
@@ -2666,8 +2685,13 @@ function spFila(d={}){
   <td data-l="Contenido envase"><input data-k="cantidad" type="number" step="0.01" min="0" value="${d.cantidad??1}"></td>
   <td data-l="Envases/caja"><input data-k="envases" type="number" min="1" value="${d.envases??1}"></td>
   <td data-l="Stock mínimo"><input data-k="minimo" type="number" min="0" step="any" value="${d.minimo??0}"></td>
+  <td data-l="Ubicación (opcional)" class="sp-st"><input data-k="ubicacion" list="sp-ubis" placeholder="SEC-P1-E1-1" value=""></td>
+  <td data-l="Lote (opcional)" class="sp-st"><input data-k="lote" placeholder="L2412" value=""></td>
+  <td data-l="Caducidad (opcional)" class="sp-st"><input data-k="caducidad" type="date" value=""></td>
+  <td data-l="Cantidad (opcional)" class="sp-st"><input data-k="stock" type="number" min="0" step="any" placeholder="0" value=""></td>
   <td><button type="button" class="sp-x" title="Quitar fila" aria-label="Quitar fila">✕</button></td>`;
   $("#sp-filas").appendChild(tr);
+  try{ const oc=loteLibreSet(); $("#sp-ubis").innerHTML=ubicaciones.filter(u=>!oc.has(u.id)).map(u=>`<option value="${esc(u.codigo)}">`).join(""); }catch(_){}
   const cod=tr.querySelector("[data-k=codigo]");
   if(!cod.value) cod.value=spSiguiente(cam);
   tr.querySelector("[data-k=cam]").onchange=e=>{ cod.value=""; cod.value=spSiguiente(e.target.value); };
@@ -2681,7 +2705,7 @@ $("#sp-guardar").onclick=async()=>{
   const filas=[...document.querySelectorAll("#sp-filas tr")].map(tr=>{const o={};tr.querySelectorAll("[data-k]").forEach(i=>o[i.dataset.k]=i.value.trim());o.tr=tr;return o;}).filter(o=>o.nombre);
   if(!filas.length){ toast("Escribe al menos el nombre de un producto."); return; }
   const codigos=new Set(productos.map(p=>String(p.codigo).toLowerCase())), nombres=new Set(productos.map(p=>String(p.nombre).toLowerCase()));
-  const ok=[], err=[];
+  const ok=[], err=[], ocupadasSP=loteLibreSet();
   btn.disabled=true;
   for(const f of filas){
     try{
@@ -2691,18 +2715,119 @@ $("#sp-guardar").onclick=async()=>{
       const cant=parseFloat(String(f.cantidad).replace(",",".")), env=parseInt(f.envases,10);
       if(isNaN(cant)||cant<=0) throw new Error("el contenido del envase debe ser mayor que 0");
       if(isNaN(env)||env<1) throw new Error("los envases por caja deben ser 1 o más");
+      const conStock=!!(f.ubicacion||f.lote||f.caducidad||f.stock);
+      let u=null, qty=0;
+      if(conStock){
+        if(!f.ubicacion||!f.lote||!f.caducidad||!f.stock) throw new Error("para meter stock rellena ubicación, lote, caducidad y cantidad (o deja las cuatro vacías)");
+        qty=parseFloat(String(f.stock).replace(",","."));
+        if(isNaN(qty)||qty<=0) throw new Error("la cantidad de stock no es válida");
+        u=ubicaciones.find(x=>x.codigo.toLowerCase()===f.ubicacion.toLowerCase());
+        if(u && ocupadasSP.has(u.id)) throw new Error(`la ubicación ${u.codigo} ya tiene un lote`);
+        if(!u && !/^(SEC|CON|REF)-P\d+-E\d+-\d+$/i.test(f.ubicacion)) throw new Error(`la ubicación "${f.ubicacion}" no existe; usa una libre o el formato SEC-P1-E1-1`);
+      }
       const datos={codigo:f.codigo.toUpperCase(), nombre:f.nombre, unidad:f.unidad, cantidad:cant, envases_por_caja:env, stock_minimo:parseFloat(String(f.minimo).replace(",","."))||0, id_proveedor:"", precio:0, creado:new Date().toISOString()};
-      await db.collection("productos").add(datos);
+      const ref=await db.collection("productos").add(datos);
       codigos.add(datos.codigo.toLowerCase()); nombres.add(f.nombre.toLowerCase());
-      ok.push(datos.codigo+" · "+f.nombre); f.tr.remove();
+      let extra="";
+      if(conStock){
+        if(!u){
+          const m=f.ubicacion.toUpperCase().match(/^(SEC|CON|REF)-P(\d+)-E(\d+)-(\d+)$/);
+          const du={codigo:f.ubicacion.toUpperCase(), zona:m[1], pasillo:+m[2], estanteria:+m[3], posicion:+m[4], creado:new Date().toISOString()};
+          const ru=await db.collection("ubicaciones").add(du); u={id:ru.id,...du}; ubicaciones.push(u);
+        }
+        const pc=perCaja({...datos});
+        await db.collection("entradas").add({id_producto:ref.id, id_ubicacion:u.id, lote:f.lote, fecha_caducidad:f.caducidad,
+          cantidad_cajas:r3(qty/pc), cantidad_restante:r3(qty/pc), recibido_base:r3(qty), restante_base:r3(qty), fecha_entrada:new Date().toISOString()});
+        ocupadasSP.add(u.id); extra=` (+${qty} ${datos.unidad} en ${u.codigo})`;
+      }
+      ok.push(datos.codigo+" · "+f.nombre+extra); f.tr.remove();
     }catch(e){ err.push(`${f.nombre}: ${e.message}`); }
   }
   btn.disabled=false;
-  if(ok.length){ registrar("Productos añadidos (sin stock)", ok.join(", ")); toast(ok.length+" producto(s) añadido(s)"); }
+  if(ok.length){ registrar("Productos añadidos", ok.join(", ")); toast(ok.length+" producto(s) añadido(s)"); }
   out.innerHTML=(ok.length?`<p style="color:var(--good);font-weight:700">✓ Añadidos: ${ok.map(esc).join(" · ")}</p>`:"")+(err.length?`<ul style="margin:0 0 0 18px;color:var(--warn)">${err.map(e=>`<li>${esc(e)}</li>`).join("")}</ul>`:"");
   if(!$("#sp-filas").children.length) spFila();
 };
 spFila();
+
+// ---- v25: Corregir inventario (Administrador) ----
+function corUsos(id){ return [...pedidos,...mermas,...produccion].filter(x=>JSON.stringify(x).includes(id)).length; }
+function renderCorregir(){
+  const tb=$("#t-cor tbody"); if(!tb) return;
+  const q=($("#cor-q").value||"").trim().toLowerCase(), todos=$("#cor-f").value==="todos";
+  const lista=entradas.filter(e=>{
+    if(!todos && restBase(e)<=0) return false;
+    if(!q) return true;
+    const p=prodDe(e), u=ubicaciones.find(x=>x.id===e.id_ubicacion);
+    return [p&&p.nombre,p&&p.codigo,e.lote,u&&u.codigo].some(v=>String(v||"").toLowerCase().includes(q));
+  }).slice(0,60);
+  $("#e-cor").style.display=lista.length?"none":"block";
+  tb.innerHTML=lista.map(e=>{
+    const p=prodDe(e), u=ubicaciones.find(x=>x.id===e.id_ubicacion);
+    const rec=p?(e.recibido_base!=null?e.recibido_base:e.cantidad_cajas*perCaja(p)):0;
+    return `<tr><td>${esc(p?p.nombre:"?")}<div class="hint" style="margin:0">${esc(p?p.codigo:"")}</div></td><td>${esc(e.lote)}</td><td>${esc(u?u.codigo:"?")}</td><td>${fmtDate(e.fecha_caducidad)}</td>
+      <td>${p?fmtStock(rec,p):""}</td><td>${p?fmtStock(restBase(e),p):""}</td><td>${fmtDate(e.fecha_entrada)}</td>
+      <td style="white-space:nowrap"><button class="btn ghost small" data-cor-ed="${e.id}">Corregir datos</button> <button class="btn ghost small" data-cor-aj="${e.id}">Corregir cantidad</button> <button class="btn ghost small" data-cor-del="${e.id}" style="color:var(--warn)">Eliminar</button></td></tr>`;
+  }).join("");
+  tb.querySelectorAll("[data-cor-ed]").forEach(b=>b.onclick=()=>corregirEntrada(b.dataset.corEd));
+  tb.querySelectorAll("[data-cor-aj]").forEach(b=>b.onclick=()=>ajustarStock(b.dataset.corAj));
+  tb.querySelectorAll("[data-cor-del]").forEach(b=>b.onclick=()=>eliminarEntradaError(b.dataset.corDel));
+  const th=$("#t-cor-h tbody");
+  $("#e-cor-h").style.display=ajustes.length?"none":"block";
+  th.innerHTML=ajustes.slice(0,15).map(a=>{const e=entradas.find(x=>x.id===a.id_entrada), p=e&&prodDe(e);
+    return `<tr><td>${fmtDate(a.fecha)}</td><td>${esc(a.usuario||"")}</td><td>${esc(p?p.nombre:"?")}</td><td>${esc(e?e.lote:"?")}</td><td>${a.anterior} → ${a.nuevo} ${esc(p?p.unidad:"")}</td><td>${esc(a.motivo||"")}${a.observaciones?" · "+esc(a.observaciones):""}</td></tr>`;}).join("");
+}
+function corregirEntrada(id){
+  const e=entradas.find(x=>x.id===id); if(!e) return;
+  const p=prodDe(e); if(!p){ toast("No se encuentra el producto de este lote."); return; }
+  const oc=loteLibreSet(), libres=ubicaciones.filter(u=>u.id===e.id_ubicacion||!oc.has(u.id));
+  const rec=r3(e.recibido_base!=null?e.recibido_base:e.cantidad_cajas*perCaja(p)), res=r3(restBase(e));
+  abrirModal("Corregir entrada · "+p.nombre+" · lote "+e.lote,[
+    {label:"Producto (si se registró en otro producto)", name:"producto", type:"select", value:p.id, options:[...productos].sort(porNombre).map(x=>({value:x.id,label:x.nombre+" ("+x.codigo+")"}))},
+    {label:"Lote", name:"lote", value:e.lote},
+    {label:"Fecha caducidad", name:"caducidad", type:"date", value:e.fecha_caducidad},
+    {label:"Ubicación", name:"ubicacion", type:"select", value:e.id_ubicacion, options:libres.map(u=>({value:u.id,label:u.codigo}))},
+    {label:`Cantidad recibida (${p.unidad})`, name:"recibido", type:"number", min:0.001, step:"any", value:rec},
+    {label:`Cantidad que queda (${p.unidad})`, name:"restante", type:"number", min:0, step:"any", value:res},
+    {label:"Motivo de la corrección", name:"motivo", value:"Error de registro"}
+  ], async f=>{
+    const np=productos.find(x=>x.id===f.producto)||p, r=parseFloat(f.recibido), q=parseFloat(f.restante);
+    if(!f.lote.trim()||!f.caducidad) throw new Error("Rellena el lote y la caducidad.");
+    if(isNaN(r)||r<=0) throw new Error("La cantidad recibida no es válida.");
+    if(isNaN(q)||q<0) throw new Error("La cantidad que queda no es válida.");
+    if(q>r) throw new Error("Lo que queda no puede ser más de lo recibido.");
+    if(!f.motivo.trim()) throw new Error("Escribe el motivo de la corrección.");
+    const cambios=[];
+    if(np.id!==p.id) cambios.push("producto "+p.nombre+" → "+np.nombre);
+    if(f.lote.trim()!==e.lote) cambios.push("lote "+e.lote+" → "+f.lote.trim());
+    if(f.caducidad!==e.fecha_caducidad) cambios.push("caducidad "+fmtDate(e.fecha_caducidad)+" → "+fmtDate(f.caducidad));
+    if(f.ubicacion!==e.id_ubicacion){ const a=ubicaciones.find(x=>x.id===e.id_ubicacion), b=ubicaciones.find(x=>x.id===f.ubicacion); cambios.push("ubicación "+(a?a.codigo:"?")+" → "+(b?b.codigo:"?")); }
+    if(r3(r)!==rec) cambios.push("recibido "+rec+" → "+r3(r));
+    if(r3(q)!==res) cambios.push("queda "+res+" → "+r3(q));
+    if(!cambios.length) throw new Error("No has cambiado nada.");
+    await db.collection("entradas").doc(id).update({id_producto:np.id, lote:f.lote.trim(), fecha_caducidad:f.caducidad, id_ubicacion:f.ubicacion,
+      recibido_base:r3(r), restante_base:r3(q), cantidad_cajas:r3(r/perCaja(np)), cantidad_restante:r3(q/perCaja(np)), corregida:new Date().toISOString()});
+    if(r3(q)!==res) await db.collection("ajustes").add({id_entrada:id,anterior:res,nuevo:r3(q),diferencia:r3(q-res),motivo:"Corrección de registro",observaciones:f.motivo.trim(),fecha:new Date().toISOString(),usuario:quienSoy()});
+    registrar("Corrección de inventario", np.nombre+" · lote "+f.lote.trim()+" · "+cambios.join("; ")+" · motivo: "+f.motivo.trim());
+    toast("Entrada corregida");
+  });
+}
+async function eliminarEntradaError(id){
+  const e=entradas.find(x=>x.id===id); if(!e) return;
+  const p=prodDe(e), n=corUsos(id);
+  if(n){ await avisar(`Este lote (${e.lote}) ya tiene ${n} movimiento(s) de pedidos, mermas o producción. Para no romper la trazabilidad no se puede borrar. Usa «Corregir cantidad» y déjalo a 0, o «Corregir datos».`); return; }
+  abrirModal("Eliminar entrada registrada por error",[
+    {label:`Vas a eliminar ${p?p.nombre:"?"} · lote ${e.lote}. Escribe el motivo:`, name:"motivo", value:"Registrada por error"}
+  ], async f=>{
+    if(!f.motivo.trim()) throw new Error("Escribe el motivo.");
+    await db.collection("entradas").doc(id).delete();
+    registrar("Entrada eliminada (error de registro)", (p?p.nombre:"?")+" · lote "+e.lote+" · "+fmtStock(restBase(e),p||{unidad:""})+" · motivo: "+f.motivo.trim());
+    toast("Entrada eliminada");
+  });
+}
+$("#cor-q").addEventListener("input",renderCorregir);
+$("#cor-f").addEventListener("change",renderCorregir);
+{ const _ra=renderAll; renderAll=function(){ _ra.apply(this,arguments); try{ renderCorregir(); }catch(_){ } }; }
 $("#btn-importar").onclick=async()=>{
   const btn=$("#btn-importar"), texto=$("#imp-texto").value;
   const out=$("#imp-resultado");
