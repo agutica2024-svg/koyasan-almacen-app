@@ -17,7 +17,7 @@
     try{ localStorage.getItem("x"); st.push("almacenamiento=ok"); }catch(x){ st.push("almacenamiento=bloqueado"); }
     try{ st.push("poll="+(typeof poll)+" busy="+busy+" store="+(store===null?"null":typeof store)); }catch(x){ st.push("poll=sin definir (el script principal no arranco)"); }
     try{ var sc=document.scripts, k, t, ln, i2; for(k=0;k<sc.length;k++){ t=sc[k].textContent||""; if(t.length>100000){ ln=t.split("\n"); st.push("script"+k+" len="+t.length+" lineas="+ln.length); for(i2=1187;i2<=1189;i2++){ st.push("L"+(i2+1)+"="+JSON.stringify((ln[i2]||"").slice(0,70))); } } } var dl=document.documentElement.outerHTML.split("\n"); st.push("doc lineas="+dl.length+" D1189="+JSON.stringify((dl[1188]||"").slice(0,70))); }catch(x){ st.push("diag2 err "+x.message); }
-    st.push("version v24 (08/12/2026)");
+    st.push("version v25 (11/12/2026)");
     b.innerHTML='<p class="sub" style="margin:0 0 6px"><b>Diagnóstico de arranque</b></p><p class="sub" style="margin:0;word-break:break-word">'+esc(errs.join(" | ")||"sin errores de script")+'<br>'+esc(st.join(" · "))+'</p>';
   },6000);
 })();
@@ -535,6 +535,23 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
   #ajustes .acentos button{height:32px}
 }
 #ajustes .acciones{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 4px}
+
+/* v25: añadir solo productos */
+.sp-tabla th{font-size:11px;text-transform:uppercase;letter-spacing:.06em;text-align:left;padding:6px 4px;color:var(--muted,#667)}
+.sp-tabla td{padding:4px}
+.sp-tabla input,.sp-tabla select{width:100%;min-width:0;padding:8px;border:1px solid var(--line);border-radius:var(--radius-sm,8px);background:#fff;color:var(--ink);font:inherit}
+.sp-tabla td:nth-child(3){min-width:200px}
+@media (min-width:701px){.sp-tabla td:nth-child(1){min-width:135px}.sp-tabla td:nth-child(4){min-width:100px}}
+.sp-tabla .sp-x{background:none;border:0;font-size:18px;cursor:pointer;color:var(--warn,#c33)}
+@media (max-width:700px){
+  .sp-tabla{min-width:0!important}
+  .sp-tabla thead{display:none}
+  .sp-tabla tr{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:10px;margin-bottom:10px;border:1px solid var(--line);border-radius:12px}
+  .sp-tabla td{padding:0}
+  .sp-tabla td:nth-child(3){grid-column:1/-1;min-width:0}
+  .sp-tabla td[data-l]::before{content:attr(data-l);display:block;font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted,#667);margin:0 0 2px}
+  .sp-tabla td:last-child{grid-column:1/-1;text-align:right}
+}
 </style>
 </head>
 <body>
@@ -706,6 +723,19 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
       <p class="sub">Para probar la web: carga una simulación completa de un almacén en marcha — 68 productos (cámaras Refrigerado, Seco y Congelado), ubicaciones ocupadas y libres, varios lotes por producto para probar FEFO, unos 6 meses de pedidos de cocina y mermas (para las gráficas), ajustes de inventario, pedidos y mermas anulados, observaciones y avisos de caducidad y stock mínimo. Las fechas se calculan a partir de hoy y las cantidades cuadran entre sí. Se puede quitar todo con un botón.</p>
       <button type="button" class="btn accent" id="btn-ejemplo">Cargar datos de ejemplo</button> <button type="button" class="btn" id="btn-ejemplo-quitar">Quitar datos de ejemplo</button>
       <div id="ej-resultado" style="margin-top:14px"></div>
+    </section>
+    <section class="panel" id="sp-panel">
+      <h2>Añadir solo productos (sin stock)</h2>
+      <p class="sub">Para dar de alta productos nuevos en el catálogo sin meter lotes ni cantidades. Elige la cámara y el código se pone solo. El stock se añade después, desde Entradas.</p>
+      <div style="overflow-x:auto"><table class="sp-tabla" style="width:100%;min-width:760px">
+        <thead><tr><th>Cámara</th><th>Código</th><th>Nombre del producto</th><th>Unidad</th><th>Contenido envase</th><th>Envases/caja</th><th>Stock mínimo</th><th></th></tr></thead>
+        <tbody id="sp-filas"></tbody>
+      </table></div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">
+        <button type="button" class="btn ghost" id="sp-mas">+ Añadir fila</button>
+        <button type="button" class="btn accent" id="sp-guardar">Guardar productos</button>
+      </div>
+      <div id="sp-resultado" style="margin-top:12px"></div>
     </section>
     <section class="panel">
       <h2>Importar inventario de una vez</h2>
@@ -2378,8 +2408,8 @@ const EJ_STOCK=[
 ];
 // pedido/merma de ejemplo: ya no se usan listas sueltas; la simulación se genera entera (ver generarSimulacion)
 const EJ_CAT2=[
- ["REF18","Tofu fresco","KG",1,6,8],["REF19","Pasta de wasabi","KG",1,6,0],["REF20","Nata para cocinar","Litros",1,6,6],["REF21","Huevo líquido pasteurizado","Litros",1,6,10],
- ["SEC21","Alga nori","KG",0.5,10,2],["SEC22","Jengibre encurtido","KG",1,10,5],["SEC23","Harina panko","KG",5,4,20],["SEC24","Salsa de soja","Litros",5,4,30],["SEC25","Mirin","Litros",5,4,10],["SEC26","Sake de cocina","Litros",5,4,0],
+ ["REF18","Tofu fresco","KG",1,6,8],["REF22","Zumo de limón","Litros",1,6,6],["REF19","Pasta de wasabi","KG",1,6,0],["REF20","Nata para cocinar","Litros",1,6,6],["REF21","Huevo líquido pasteurizado","Litros",1,6,10],
+ ["SEC21","Alga nori","KG",0.5,10,2],["SEC27","Vinagre","Litros",5,4,10],["SEC22","Jengibre encurtido","KG",1,10,5],["SEC23","Harina panko","KG",5,4,20],["SEC24","Salsa de soja","Litros",5,4,30],["SEC25","Mirin","Litros",5,4,10],["SEC26","Sake de cocina","Litros",5,4,0],
  ["CON17","Edamame congelado","KG",2.5,4,10],["CON18","Gyoza congelada","KG",2,5,10],["CON19","Tempura de verduras","KG",2.5,4,0],["CON20","Atún congelado","KG",5,2,20],["CON21","Pulpo cocido","KG",2,5,8]
 ];
 // segundos lotes y productos añadidos: [código, ubicación, lote, días hasta caducar, cantidad actual]
@@ -2618,6 +2648,61 @@ $("#btn-ejemplo").onclick=cargarEjemplo;
 $("#btn-ejemplo-quitar").onclick=quitarEjemplo;
 
 
+
+// ---- v25: Añadir solo productos (sin stock) ----
+const SP_CAM={SEC:"Seco",REF:"Refrigerado",CON:"Congelado"};
+function spSiguiente(pref){
+  let max=0; const usados=[...productos.map(p=>p.codigo||""),...[...document.querySelectorAll("#sp-filas [data-k=codigo]")].map(i=>i.value)];
+  usados.forEach(c=>{const m=String(c).toUpperCase().match(new RegExp("^"+pref+"(\\d+)$")); if(m) max=Math.max(max,+m[1]);});
+  return pref+String(max+1).padStart(2,"0");
+}
+function spFila(d={}){
+  const tr=document.createElement("tr");
+  const cam=d.cam||"SEC";
+  tr.innerHTML=`<td data-l="Cámara"><select data-k="cam">${Object.entries(SP_CAM).map(([k,v])=>`<option value="${k}"${k===cam?" selected":""}>${v}</option>`).join("")}</select></td>
+  <td data-l="Código"><input data-k="codigo" value="${esc(d.codigo||"")}"></td>
+  <td data-l="Nombre"><input data-k="nombre" placeholder="Ej.: Vinagre" value="${esc(d.nombre||"")}"></td>
+  <td data-l="Unidad"><select data-k="unidad">${["KG","Litros","Uds"].map(u=>`<option${u===(d.unidad||"KG")?" selected":""}>${u}</option>`).join("")}</select></td>
+  <td data-l="Contenido envase"><input data-k="cantidad" type="number" step="0.01" min="0" value="${d.cantidad??1}"></td>
+  <td data-l="Envases/caja"><input data-k="envases" type="number" min="1" value="${d.envases??1}"></td>
+  <td data-l="Stock mínimo"><input data-k="minimo" type="number" min="0" step="any" value="${d.minimo??0}"></td>
+  <td><button type="button" class="sp-x" title="Quitar fila" aria-label="Quitar fila">✕</button></td>`;
+  $("#sp-filas").appendChild(tr);
+  const cod=tr.querySelector("[data-k=codigo]");
+  if(!cod.value) cod.value=spSiguiente(cam);
+  tr.querySelector("[data-k=cam]").onchange=e=>{ cod.value=""; cod.value=spSiguiente(e.target.value); };
+  tr.querySelector(".sp-x").onclick=()=>{ tr.remove(); if(!$("#sp-filas").children.length) spFila(); };
+  return tr;
+}
+$("#sp-mas").onclick=()=>{ const tr=spFila(); tr.querySelector("[data-k=nombre]").focus(); };
+$("#sp-guardar").onclick=async()=>{
+  if(!ready) return;
+  const btn=$("#sp-guardar"), out=$("#sp-resultado");
+  const filas=[...document.querySelectorAll("#sp-filas tr")].map(tr=>{const o={};tr.querySelectorAll("[data-k]").forEach(i=>o[i.dataset.k]=i.value.trim());o.tr=tr;return o;}).filter(o=>o.nombre);
+  if(!filas.length){ toast("Escribe al menos el nombre de un producto."); return; }
+  const codigos=new Set(productos.map(p=>String(p.codigo).toLowerCase())), nombres=new Set(productos.map(p=>String(p.nombre).toLowerCase()));
+  const ok=[], err=[];
+  btn.disabled=true;
+  for(const f of filas){
+    try{
+      if(!f.codigo) throw new Error("falta el código");
+      if(codigos.has(f.codigo.toLowerCase())) throw new Error(`el código ${f.codigo} ya existe`);
+      if(nombres.has(f.nombre.toLowerCase())) throw new Error("ya hay un producto con ese nombre");
+      const cant=parseFloat(String(f.cantidad).replace(",",".")), env=parseInt(f.envases,10);
+      if(isNaN(cant)||cant<=0) throw new Error("el contenido del envase debe ser mayor que 0");
+      if(isNaN(env)||env<1) throw new Error("los envases por caja deben ser 1 o más");
+      const datos={codigo:f.codigo.toUpperCase(), nombre:f.nombre, unidad:f.unidad, cantidad:cant, envases_por_caja:env, stock_minimo:parseFloat(String(f.minimo).replace(",","."))||0, id_proveedor:"", precio:0, creado:new Date().toISOString()};
+      await db.collection("productos").add(datos);
+      codigos.add(datos.codigo.toLowerCase()); nombres.add(f.nombre.toLowerCase());
+      ok.push(datos.codigo+" · "+f.nombre); f.tr.remove();
+    }catch(e){ err.push(`${f.nombre}: ${e.message}`); }
+  }
+  btn.disabled=false;
+  if(ok.length){ registrar("Productos añadidos (sin stock)", ok.join(", ")); toast(ok.length+" producto(s) añadido(s)"); }
+  out.innerHTML=(ok.length?`<p style="color:var(--good);font-weight:700">✓ Añadidos: ${ok.map(esc).join(" · ")}</p>`:"")+(err.length?`<ul style="margin:0 0 0 18px;color:var(--warn)">${err.map(e=>`<li>${esc(e)}</li>`).join("")}</ul>`:"");
+  if(!$("#sp-filas").children.length) spFila();
+};
+spFila();
 $("#btn-importar").onclick=async()=>{
   const btn=$("#btn-importar"), texto=$("#imp-texto").value;
   const out=$("#imp-resultado");
