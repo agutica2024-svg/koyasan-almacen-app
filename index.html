@@ -17,7 +17,7 @@
     try{ localStorage.getItem("x"); st.push("almacenamiento=ok"); }catch(x){ st.push("almacenamiento=bloqueado"); }
     try{ st.push("poll="+(typeof poll)+" busy="+busy+" store="+(store===null?"null":typeof store)); }catch(x){ st.push("poll=sin definir (el script principal no arranco)"); }
     try{ var sc=document.scripts, k, t, ln, i2; for(k=0;k<sc.length;k++){ t=sc[k].textContent||""; if(t.length>100000){ ln=t.split("\n"); st.push("script"+k+" len="+t.length+" lineas="+ln.length); for(i2=1187;i2<=1189;i2++){ st.push("L"+(i2+1)+"="+JSON.stringify((ln[i2]||"").slice(0,70))); } } } var dl=document.documentElement.outerHTML.split("\n"); st.push("doc lineas="+dl.length+" D1189="+JSON.stringify((dl[1188]||"").slice(0,70))); }catch(x){ st.push("diag2 err "+x.message); }
-    st.push("version v25 (11/12/2026)");
+    st.push("version v26 (11/12/2026)");
     b.innerHTML='<p class="sub" style="margin:0 0 6px"><b>Diagnóstico de arranque</b></p><p class="sub" style="margin:0;word-break:break-word">'+esc(errs.join(" | ")||"sin errores de script")+'<br>'+esc(st.join(" · "))+'</p>';
   },6000);
 })();
@@ -1036,7 +1036,7 @@ HAR001;Harina de trigo;KG;25;1;50;SEC-P1-E1-1;L2409;2027-03-01;125"></textarea>
     <div class="hoja-ruta" id="hoja-ruta" style="display:none"></div>
   </div>
 
-<p class="hint" style="text-align:center;margin-top:28px">Koyasan Foods · versión v25 (11/12/2026) · FEFO automático · Producción cocina</p>
+<p class="hint" style="text-align:center;margin-top:28px">Koyasan Foods · versión v26 (11/12/2026) · FEFO automático · Producción cocina</p>
 </main>
 <div id="auditoria" style="display:none;position:fixed;inset:0;z-index:55;background:rgba(31,42,36,.5);align-items:center;justify-content:center;padding:18px">
   <div style="background:#fff;border-radius:18px;max-width:720px;width:100%;max-height:85vh;display:flex;flex-direction:column;box-shadow:var(--shadow)">
@@ -3845,6 +3845,20 @@ function startData(){
   });
 }
 init();
+</script>
+<script>
+/* v26: si hay una versión más nueva publicada, recarga sola (evita copias viejas en caché) */
+(function(){
+  var APP_BUILD="v26";
+  if(location.protocol!=="https:"||!/github\.io$/.test(location.hostname)) return;
+  fetch(location.pathname+"?nc="+Date.now(),{cache:"no-store"}).then(function(r){return r.text();}).then(function(t){
+    var m=t.match(/var APP_BUILD="([^"]+)"/);
+    if(m&&m[1]!==APP_BUILD){
+      var k="koy_recarga_"+m[1];
+      if(!sessionStorage.getItem(k)){ sessionStorage.setItem(k,"1"); location.replace(location.pathname+"?v="+m[1]+"-"+Date.now()); }
+    }
+  }).catch(function(){});
+})();
 </script>
 </body>
 </html>
