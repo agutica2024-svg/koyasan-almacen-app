@@ -17,7 +17,7 @@
     try{ localStorage.getItem("x"); st.push("almacenamiento=ok"); }catch(x){ st.push("almacenamiento=bloqueado"); }
     try{ st.push("poll="+(typeof poll)+" busy="+busy+" store="+(store===null?"null":typeof store)); }catch(x){ st.push("poll=sin definir (el script principal no arranco)"); }
     try{ var sc=document.scripts, k, t, ln, i2; for(k=0;k<sc.length;k++){ t=sc[k].textContent||""; if(t.length>100000){ ln=t.split("\n"); st.push("script"+k+" len="+t.length+" lineas="+ln.length); for(i2=1187;i2<=1189;i2++){ st.push("L"+(i2+1)+"="+JSON.stringify((ln[i2]||"").slice(0,70))); } } } var dl=document.documentElement.outerHTML.split("\n"); st.push("doc lineas="+dl.length+" D1189="+JSON.stringify((dl[1188]||"").slice(0,70))); }catch(x){ st.push("diag2 err "+x.message); }
-    st.push("version v26 (11/12/2026)");
+    st.push("version v27 (11/12/2026)");
     b.innerHTML='<p class="sub" style="margin:0 0 6px"><b>Diagnóstico de arranque</b></p><p class="sub" style="margin:0;word-break:break-word">'+esc(errs.join(" | ")||"sin errores de script")+'<br>'+esc(st.join(" · "))+'</p>';
   },6000);
 })();
@@ -558,6 +558,23 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
   .sp-tabla td.sp-st:nth-child(n){grid-column:auto}
   .sp-tabla td:last-child{grid-column:1/-1}
 }
+
+/* v26: corregir inventario en ventana propia */
+.cor-bg{position:fixed;inset:0;z-index:30;background:rgba(15,20,30,.45);display:flex;align-items:flex-start;justify-content:center;padding:24px 12px;overflow:auto}
+.cor-box{background:var(--card,#fff);color:var(--ink);width:min(1100px,100%);border-radius:16px;padding:18px 20px;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+.cor-cab{display:flex;justify-content:space-between;align-items:center;gap:10px;position:sticky;top:-24px;background:var(--card,#fff);padding:6px 0 10px;z-index:2}
+body.cor-abierto{overflow:hidden}
+@media (max-width:700px){
+  .cor-bg{padding:0}
+  .cor-box{border-radius:0;min-height:100%;padding:14px 12px}
+  .cor-cab{top:0}
+  #t-cor thead{display:none}
+  #t-cor tr{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;padding:10px 0;border-bottom:1px solid var(--line)}
+  #t-cor td{border:0!important;padding:0!important}
+  #t-cor td:first-child,#t-cor td:last-child{grid-column:1/-1}
+  #t-cor td:last-child{white-space:normal!important;display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
+  #t-cor td[data-l]::before{content:attr(data-l)": ";font-size:11px;color:var(--muted,#667)}
+}
 </style>
 </head>
 <body>
@@ -908,17 +925,10 @@ HAR001;Harina de trigo;KG;25;1;50;SEC-P1-E1-1;L2409;2027-03-01;125"></textarea>
   <div class="view" id="v-usuarios">
     <div class="cards" id="adm-cards"></div>
     <section class="panel" id="panel-corregir">
-      <h2>Corregir inventario (errores de registro)</h2>
-      <p class="sub">Busca cualquier lote del almacén y corrige lo que se registró mal: producto, lote, caducidad, ubicación o cantidades. Si una entrada se metió por error y no ha tenido movimientos, la puedes eliminar. Todo queda apuntado en el registro con tu nombre y el motivo.</p>
-      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px">
-        <input id="cor-q" placeholder="Buscar producto, código, lote o ubicación…" style="flex:1;min-width:220px">
-        <select id="cor-f" style="min-width:170px"><option value="stock">Solo lotes con stock</option><option value="todos">Todos los lotes</option></select>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+        <div><h2 style="margin-bottom:4px">Corregir inventario</h2><p class="sub" style="margin:0">Corrige errores de registro: lote, caducidad, ubicación, cantidades o producto equivocado. <span id="cor-resumen"></span></p></div>
+        <button type="button" class="btn accent" id="cor-abrir">Abrir corregir inventario</button>
       </div>
-      <div style="overflow-x:auto"><table id="t-cor"><thead><tr><th>Producto</th><th>Lote</th><th>Ubicación</th><th>Caducidad</th><th>Recibido</th><th>Queda</th><th>Entrada</th><th></th></tr></thead><tbody></tbody></table></div>
-      <div class="empty" id="e-cor" style="display:none">No hay lotes que coincidan.</div>
-      <h3 style="margin:18px 0 6px;font-size:15px">Últimas correcciones de stock</h3>
-      <div style="overflow-x:auto"><table id="t-cor-h"><thead><tr><th>Fecha</th><th>Usuario</th><th>Producto</th><th>Lote</th><th>Cambio</th><th>Motivo</th></tr></thead><tbody></tbody></table></div>
-      <div class="empty" id="e-cor-h" style="display:none">Todavía no hay correcciones.</div>
     </section>
     <section class="panel" id="panel-compartir" style="display:none">
       <h2>Compartir la aplicación</h2>
@@ -1036,7 +1046,7 @@ HAR001;Harina de trigo;KG;25;1;50;SEC-P1-E1-1;L2409;2027-03-01;125"></textarea>
     <div class="hoja-ruta" id="hoja-ruta" style="display:none"></div>
   </div>
 
-<p class="hint" style="text-align:center;margin-top:28px">Koyasan Foods · versión v26 (11/12/2026) · FEFO automático · Producción cocina</p>
+<p class="hint" style="text-align:center;margin-top:28px">Koyasan Foods · versión v27 (11/12/2026) · FEFO automático · Producción cocina</p>
 </main>
 <div id="auditoria" style="display:none;position:fixed;inset:0;z-index:55;background:rgba(31,42,36,.5);align-items:center;justify-content:center;padding:18px">
   <div style="background:#fff;border-radius:18px;max-width:720px;width:100%;max-height:85vh;display:flex;flex-direction:column;box-shadow:var(--shadow)">
@@ -1059,6 +1069,22 @@ HAR001;Harina de trigo;KG;25;1;50;SEC-P1-E1-1;L2409;2027-03-01;125"></textarea>
     <h2>Cuenta pendiente de aprobación</h2>
     <p>Hola, <b id="pendiente-nombre"></b>. Tu cuenta se ha creado correctamente, pero todavía no tienes acceso a ninguna sección.</p>
     <p>Pide al administrador que te asigne un perfil (cocina, almacén, entradas, mermas...) desde el panel de Administrador. En cuanto lo haga, verás la aplicación sin tener que volver a entrar.</p>
+  </div>
+</div>
+<div id="cor-bg" class="cor-bg" style="display:none" role="dialog" aria-modal="true" aria-labelledby="cor-tit">
+  <div class="cor-box">
+    <div class="cor-cab"><h2 id="cor-tit" style="margin:0">Corregir inventario</h2><button type="button" class="btn ghost" id="cor-cerrar">✕ Cerrar</button></div>
+    <p class="sub">Busca cualquier lote del almacén y corrige lo que se registró mal: producto, lote, caducidad, ubicación o cantidades. Si una entrada se metió por error y no ha tenido movimientos, la puedes eliminar. Todo queda apuntado en el registro con tu nombre y el motivo.</p>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px">
+        <input id="cor-q" placeholder="Buscar producto, código, lote o ubicación…" style="flex:1;min-width:220px">
+        <select id="cor-f" style="min-width:170px"><option value="stock">Solo lotes con stock</option><option value="todos">Todos los lotes</option></select>
+      </div>
+      <div style="overflow-x:auto"><table id="t-cor"><thead><tr><th>Producto</th><th>Lote</th><th>Ubicación</th><th>Caducidad</th><th>Recibido</th><th>Queda</th><th>Entrada</th><th></th></tr></thead><tbody></tbody></table></div>
+      <div class="empty" id="e-cor" style="display:none">No hay lotes que coincidan.</div><div style="text-align:center;margin-top:10px"><button type="button" class="btn ghost" id="cor-mas" style="display:none">Ver más lotes</button></div>
+      <h3 style="margin:18px 0 6px;font-size:15px">Últimas correcciones de stock</h3>
+      <div style="overflow-x:auto"><table id="t-cor-h"><thead><tr><th>Fecha</th><th>Usuario</th><th>Producto</th><th>Lote</th><th>Cambio</th><th>Motivo</th></tr></thead><tbody></tbody></table></div>
+      <div class="empty" id="e-cor-h" style="display:none">Todavía no hay correcciones.</div>
+    
   </div>
 </div>
 <div id="confirmar-modal" style="display:none;position:fixed;inset:0;z-index:80;background:rgba(31,42,36,.5);align-items:center;justify-content:center;padding:18px">
@@ -2752,7 +2778,10 @@ spFila();
 
 // ---- v25: Corregir inventario (Administrador) ----
 function corUsos(id){ return [...pedidos,...mermas,...produccion].filter(x=>JSON.stringify(x).includes(id)).length; }
+let corLimite=20;
 function renderCorregir(){
+  const rs=$("#cor-resumen"); if(rs){ const n=entradas.filter(e=>restBase(e)>0).length; rs.textContent=`· ${n} lotes con stock · ${ajustes.length} correcciones registradas.`; }
+  if($("#cor-bg").style.display==="none") return;
   const tb=$("#t-cor tbody"); if(!tb) return;
   const q=($("#cor-q").value||"").trim().toLowerCase(), todos=$("#cor-f").value==="todos";
   const lista=entradas.filter(e=>{
@@ -2760,13 +2789,16 @@ function renderCorregir(){
     if(!q) return true;
     const p=prodDe(e), u=ubicaciones.find(x=>x.id===e.id_ubicacion);
     return [p&&p.nombre,p&&p.codigo,e.lote,u&&u.codigo].some(v=>String(v||"").toLowerCase().includes(q));
-  }).slice(0,60);
-  $("#e-cor").style.display=lista.length?"none":"block";
-  tb.innerHTML=lista.map(e=>{
+  });
+  const total=lista.length, vis=lista.slice(0,corLimite);
+  $("#cor-mas").style.display=total>corLimite?"":"none";
+  $("#cor-mas").textContent=`Ver más lotes (${total-corLimite} más)`;
+  $("#e-cor").style.display=total?"none":"block";
+  tb.innerHTML=vis.map(e=>{
     const p=prodDe(e), u=ubicaciones.find(x=>x.id===e.id_ubicacion);
     const rec=p?(e.recibido_base!=null?e.recibido_base:e.cantidad_cajas*perCaja(p)):0;
-    return `<tr><td>${esc(p?p.nombre:"?")}<div class="hint" style="margin:0">${esc(p?p.codigo:"")}</div></td><td>${esc(e.lote)}</td><td>${esc(u?u.codigo:"?")}</td><td>${fmtDate(e.fecha_caducidad)}</td>
-      <td>${p?fmtStock(rec,p):""}</td><td>${p?fmtStock(restBase(e),p):""}</td><td>${fmtDate(e.fecha_entrada)}</td>
+    return `<tr><td><b>${esc(p?p.nombre:"?")}</b><div class="hint" style="margin:0">${esc(p?p.codigo:"")}</div></td><td data-l="Lote">${esc(e.lote)}</td><td data-l="Ubicación">${esc(u?u.codigo:"?")}</td><td data-l="Caduca">${fmtDate(e.fecha_caducidad)}</td>
+      <td data-l="Recibido">${p?fmtStock(rec,p):""}</td><td data-l="Queda">${p?fmtStock(restBase(e),p):""}</td><td data-l="Entrada">${fmtDate(e.fecha_entrada)}</td>
       <td style="white-space:nowrap"><button class="btn ghost small" data-cor-ed="${e.id}">Corregir datos</button> <button class="btn ghost small" data-cor-aj="${e.id}">Corregir cantidad</button> <button class="btn ghost small" data-cor-del="${e.id}" style="color:var(--warn)">Eliminar</button></td></tr>`;
   }).join("");
   tb.querySelectorAll("[data-cor-ed]").forEach(b=>b.onclick=()=>corregirEntrada(b.dataset.corEd));
@@ -2825,8 +2857,14 @@ async function eliminarEntradaError(id){
     toast("Entrada eliminada");
   });
 }
-$("#cor-q").addEventListener("input",renderCorregir);
-$("#cor-f").addEventListener("change",renderCorregir);
+$("#cor-q").addEventListener("input",()=>{corLimite=20;renderCorregir();});
+$("#cor-mas").onclick=()=>{corLimite+=20;renderCorregir();};
+$("#cor-abrir").onclick=()=>{corLimite=20;$("#cor-bg").style.display="flex";document.body.classList.add("cor-abierto");renderCorregir();setTimeout(()=>$("#cor-q").focus(),50);};
+const corCerrar=()=>{$("#cor-bg").style.display="none";document.body.classList.remove("cor-abierto");};
+$("#cor-cerrar").onclick=corCerrar;
+$("#cor-bg").addEventListener("click",e=>{if(e.target.id==="cor-bg")corCerrar();});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&$("#cor-bg").style.display!=="none"&&$("#modal-edit").style.display!=="flex")corCerrar();});
+$("#cor-f").addEventListener("change",()=>{corLimite=20;renderCorregir();});
 { const _ra=renderAll; renderAll=function(){ _ra.apply(this,arguments); try{ renderCorregir(); }catch(_){ } }; }
 $("#btn-importar").onclick=async()=>{
   const btn=$("#btn-importar"), texto=$("#imp-texto").value;
@@ -3849,7 +3887,7 @@ init();
 <script>
 /* v26: si hay una versión más nueva publicada, recarga sola (evita copias viejas en caché) */
 (function(){
-  var APP_BUILD="v26";
+  var APP_BUILD="v27";
   if(location.protocol!=="https:"||!/github\.io$/.test(location.hostname)) return;
   fetch(location.pathname+"?nc="+Date.now(),{cache:"no-store"}).then(function(r){return r.text();}).then(function(t){
     var m=t.match(/var APP_BUILD="([^"]+)"/);
