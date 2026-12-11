@@ -17,7 +17,7 @@
     try{ localStorage.getItem("x"); st.push("almacenamiento=ok"); }catch(x){ st.push("almacenamiento=bloqueado"); }
     try{ st.push("poll="+(typeof poll)+" busy="+busy+" store="+(store===null?"null":typeof store)); }catch(x){ st.push("poll=sin definir (el script principal no arranco)"); }
     try{ var sc=document.scripts, k, t, ln, i2; for(k=0;k<sc.length;k++){ t=sc[k].textContent||""; if(t.length>100000){ ln=t.split("\n"); st.push("script"+k+" len="+t.length+" lineas="+ln.length); for(i2=1187;i2<=1189;i2++){ st.push("L"+(i2+1)+"="+JSON.stringify((ln[i2]||"").slice(0,70))); } } } var dl=document.documentElement.outerHTML.split("\n"); st.push("doc lineas="+dl.length+" D1189="+JSON.stringify((dl[1188]||"").slice(0,70))); }catch(x){ st.push("diag2 err "+x.message); }
-    st.push("version v28 (11/12/2026)");
+    st.push("version v29 (11/12/2026)");
     b.innerHTML='<p class="sub" style="margin:0 0 6px"><b>Diagnóstico de arranque</b></p><p class="sub" style="margin:0;word-break:break-word">'+esc(errs.join(" | ")||"sin errores de script")+'<br>'+esc(st.join(" · "))+'</p>';
   },6000);
 })();
@@ -575,6 +575,12 @@ body.cor-abierto{overflow:hidden}
   #t-cor td:last-child{white-space:normal!important;display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
   #t-cor td[data-l]::before{content:attr(data-l)": ";font-size:11px;color:var(--muted,#667)}
 }
+
+/* v29: ojo de contraseña */
+.pw-wrap{position:relative;display:block}
+.pw-wrap input{width:100%;padding-right:46px!important}
+.pw-ojo{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:38px;height:38px;display:flex;align-items:center;justify-content:center;border:0;background:transparent;color:var(--muted,#667);cursor:pointer;border-radius:8px;padding:0}
+.pw-ojo:hover,.pw-ojo:focus-visible{color:var(--accent);background:rgba(0,0,0,.04)}
 </style>
 </head>
 <body>
@@ -1046,7 +1052,7 @@ HAR001;Harina de trigo;KG;25;1;50;SEC-P1-E1-1;L2409;2027-03-01;125"></textarea>
     <div class="hoja-ruta" id="hoja-ruta" style="display:none"></div>
   </div>
 
-<p class="hint" style="text-align:center;margin-top:28px">Koyasan Foods · versión v28 (11/12/2026) · FEFO automático · Producción cocina</p>
+<p class="hint" style="text-align:center;margin-top:28px">Koyasan Foods · versión v29 (11/12/2026) · FEFO automático · Producción cocina</p>
 </main>
 <div id="auditoria" style="display:none;position:fixed;inset:0;z-index:55;background:rgba(31,42,36,.5);align-items:center;justify-content:center;padding:18px">
   <div style="background:#fff;border-radius:18px;max-width:720px;width:100%;max-height:85vh;display:flex;flex-direction:column;box-shadow:var(--shadow)">
@@ -1305,6 +1311,19 @@ async function validarUsuario(u,cidPropio){
   const otro=(await cuentasTodas()).find(x=>normUsuario(x.usuario)===u&&x.id!==cidPropio);
   return otro?"Ese nombre de usuario ya lo usa otra persona.":"";
 }
+// v29: botón de ojo para ver la contraseña mientras se escribe
+function ponerOjos(root){
+  (root||document).querySelectorAll('input[type=password]:not([data-ojo])').forEach(inp=>{
+    inp.dataset.ojo="1";
+    const w=document.createElement("div"); w.className="pw-wrap";
+    inp.parentNode.insertBefore(w,inp); w.appendChild(inp);
+    const b=document.createElement("button"); b.type="button"; b.className="pw-ojo"; b.setAttribute("aria-label","Mostrar contraseña"); b.title="Mostrar contraseña";
+    const ojo='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+    const tachado='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 19c-7 0-11-7-11-7a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 5c7 0 11 7 11 7a18.5 18.5 0 0 1-2.16 3.19M14.12 14.12a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
+    b.innerHTML=ojo; w.appendChild(b);
+    b.onclick=()=>{ const ver=inp.type==="password"; inp.type=ver?"text":"password"; b.innerHTML=ver?tachado:ojo; const t=ver?"Ocultar contraseña":"Mostrar contraseña"; b.setAttribute("aria-label",t); b.title=t; inp.focus(); };
+  });
+}
 function msg(t,k){ const m=$("#auth-msg"); m.className="auth-msg "+(k||"err"); m.textContent=t; }
 const H={
   async login(f){
@@ -1365,6 +1384,7 @@ function renderAuth(mode){
   };
   $("#auth-body").innerHTML=tabs+`<form id="f-auth">${F[mode]}</form><div id="auth-msg" class="auth-msg"></div>`;
   $("#auth-body").querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>renderAuth(b.dataset.m));
+  ponerOjos($("#auth-body"));
   $("#f-auth").onsubmit=async e=>{
     e.preventDefault(); const btn=e.target.querySelector(".btn"); btn.disabled=true;
     try{ await H[mode](Object.fromEntries(new FormData(e.target))); }catch(err){ msg("Algo ha fallado. Inténtalo de nuevo."); }
@@ -1414,6 +1434,7 @@ $("#btn-manten").onclick=async()=>{
 
 async function gateAndStart(){
   $("#btn-out").onclick=salir;
+  try{ ponerOjos(document); }catch(_){}
   vigilarManten();
   vigilarDiseno();
   const s=loadSess();
@@ -3919,7 +3940,7 @@ init();
 <script>
 /* v26: si hay una versión más nueva publicada, recarga sola (evita copias viejas en caché) */
 (function(){
-  var APP_BUILD="v28";
+  var APP_BUILD="v29";
   if(location.protocol!=="https:"||!/github\.io$/.test(location.hostname)) return;
   fetch(location.pathname+"?nc="+Date.now(),{cache:"no-store"}).then(function(r){return r.text();}).then(function(t){
     var m=t.match(/var APP_BUILD="([^"]+)"/);
