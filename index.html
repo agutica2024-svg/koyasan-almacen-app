@@ -17,7 +17,7 @@
     try{ localStorage.getItem("x"); st.push("almacenamiento=ok"); }catch(x){ st.push("almacenamiento=bloqueado"); }
     try{ st.push("poll="+(typeof poll)+" busy="+busy+" store="+(store===null?"null":typeof store)); }catch(x){ st.push("poll=sin definir (el script principal no arranco)"); }
     try{ var sc=document.scripts, k, t, ln, i2; for(k=0;k<sc.length;k++){ t=sc[k].textContent||""; if(t.length>100000){ ln=t.split("\n"); st.push("script"+k+" len="+t.length+" lineas="+ln.length); for(i2=1187;i2<=1189;i2++){ st.push("L"+(i2+1)+"="+JSON.stringify((ln[i2]||"").slice(0,70))); } } } var dl=document.documentElement.outerHTML.split("\n"); st.push("doc lineas="+dl.length+" D1189="+JSON.stringify((dl[1188]||"").slice(0,70))); }catch(x){ st.push("diag2 err "+x.message); }
-    st.push("version v27 (11/12/2026)");
+    st.push("version v28 (11/12/2026)");
     b.innerHTML='<p class="sub" style="margin:0 0 6px"><b>Diagnóstico de arranque</b></p><p class="sub" style="margin:0;word-break:break-word">'+esc(errs.join(" | ")||"sin errores de script")+'<br>'+esc(st.join(" · "))+'</p>';
   },6000);
 })();
@@ -960,7 +960,7 @@ HAR001;Harina de trigo;KG;25;1;50;SEC-P1-E1-1;L2409;2027-03-01;125"></textarea>
     <section class="panel">
       <h2>Usuarios registrados</h2>
       <p class="sub">Los usuarios nuevos entran con el perfil de solo lectura; cámbiales el perfil aquí, bloquea o elimina cuentas.</p>
-      <table id="t-usr"><thead><tr><th>Nombre</th><th>Correo</th><th>Registro</th><th>Perfil</th><th></th></tr></thead><tbody></tbody></table>
+      <table id="t-usr"><thead><tr><th>Nombre</th><th>Usuario</th><th>Correo</th><th>Registro</th><th>Perfil</th><th></th></tr></thead><tbody></tbody></table>
       <div class="empty" id="e-usr" style="display:none">Todavía no se ha registrado nadie.</div>
     </section>
     <section class="panel">
@@ -1046,7 +1046,7 @@ HAR001;Harina de trigo;KG;25;1;50;SEC-P1-E1-1;L2409;2027-03-01;125"></textarea>
     <div class="hoja-ruta" id="hoja-ruta" style="display:none"></div>
   </div>
 
-<p class="hint" style="text-align:center;margin-top:28px">Koyasan Foods · versión v27 (11/12/2026) · FEFO automático · Producción cocina</p>
+<p class="hint" style="text-align:center;margin-top:28px">Koyasan Foods · versión v28 (11/12/2026) · FEFO automático · Producción cocina</p>
 </main>
 <div id="auditoria" style="display:none;position:fixed;inset:0;z-index:55;background:rgba(31,42,36,.5);align-items:center;justify-content:center;padding:18px">
   <div style="background:#fff;border-radius:18px;max-width:720px;width:100%;max-height:85vh;display:flex;flex-direction:column;box-shadow:var(--shadow)">
@@ -1206,10 +1206,11 @@ function todayISO(){ return new Date().toISOString().slice(0,10); }
 const sessionId = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()+Math.random()));
 
 function esc(t){ return String(t==null?"":t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
-const PERFILES={pendiente:"Pendiente de aprobar (sin acceso)",almacen:"Almacén (todo salvo usuarios)",jefe_cocina:"Jefe de cocina (pedidos, producción e informes)",cocina:"Cocina (pedidos, producción e informes)",entradas:"Entradas y catálogo",mermas:"Mermas (solo registrar bajas)",consulta:"Consulta (solo lectura)",superusuario:"Superusuario (control total)"};
+const PERFILES={pendiente:"Pendiente de aprobar (sin acceso)",almacen:"Almacén (todo salvo usuarios)",operario:"Operario (inicio, alertas, ubicaciones, inventario real, pedidos, producción y mapa)",jefe_cocina:"Jefe de cocina (pedidos, producción e informes)",cocina:"Cocina (pedidos, producción e informes)",entradas:"Entradas y catálogo",mermas:"Mermas (solo registrar bajas)",consulta:"Consulta (solo lectura)",superusuario:"Superusuario (control total)"};
 const PERMISOS={
   pendiente:[],
   almacen:["inicio","alertas","productos","ubicaciones","entradas","inventario","importar","mermas","pedidos","produccion","mapa","informes","analisis","proveedores","reposicion"],
+  operario:["inicio","alertas","ubicaciones","inventario","pedidos","produccion","mapa"],
   jefe_cocina:["inicio","alertas","pedidos","produccion","mapa","informes"],
   cocina:["inicio","alertas","pedidos","produccion","mapa","informes"],
   entradas:["inicio","alertas","productos","entradas","inventario"],
@@ -1284,6 +1285,7 @@ function vigilar(cid){
     const c=sn.exists?sn.data():null;
     if(!c||c.estado==="bloqueado"){ salir(); return; }
     if(me&&c.rol!==me.rol){ me=c; entrar(c.rol,c.nombre); }
+    else if(me&&c.nombre!==me.nombre){ me=c; $("#who-n").textContent=c.nombre+(c.rol==="superusuario"?" · Admin":""); }
   });
 }
 function startAdmin(){
@@ -1292,6 +1294,17 @@ function startAdmin(){
   db.collection("resets").onSnapshot(sn=>{ resets=sn.docs.map(d=>({id:d.id,...d.data()})); renderUsuarios(); });
 }
 
+// v28: entrar con nombre de usuario además del correo
+function normUsuario(u){ return String(u||"").trim().toLowerCase(); }
+async function cuentasTodas(){ await db.doc("config/estado").get(); return (await db.collection("cuentas").get()).docs.map(d=>({id:d.id,...d.data()})); }
+async function cuentaPorUsuario(u){ u=normUsuario(u); if(!u) return null; const c=(await cuentasTodas()).find(x=>normUsuario(x.usuario)===u); return c?c.id:null; }
+async function validarUsuario(u,cidPropio){
+  if(!u) return "Escribe un nombre de usuario.";
+  if(!/^[a-z0-9._-]{3,20}$/.test(u)) return "El nombre de usuario debe tener de 3 a 20 letras o números, sin espacios ni tildes (se permiten . _ -).";
+  if(u===OWNER_USER.toLowerCase()||u===SUPER_USER.toLowerCase()) return "Ese nombre de usuario no está disponible.";
+  const otro=(await cuentasTodas()).find(x=>normUsuario(x.usuario)===u&&x.id!==cidPropio);
+  return otro?"Ese nombre de usuario ya lo usa otra persona.":"";
+}
 function msg(t,k){ const m=$("#auth-msg"); m.className="auth-msg "+(k||"err"); m.textContent=t; }
 const H={
   async login(f){
@@ -1308,19 +1321,23 @@ const H={
       if(await pbk(f.pw,SUPER_SALT)===SUPER_HASH){ saveSess({t:"s"}); entrar("superusuario","Administrador"); return registrar("Inicio de sesión","Administrador"); }
       return msg("Usuario o contraseña incorrectos.");
     }
-    const cid=await idDe(id.toLowerCase()), sn=await db.doc("cuentas/"+cid).get(), c=sn.exists?sn.data():null;
-    if(!c||await pbk(f.pw,c.salt)!==c.hash) return msg("Correo o contraseña incorrectos.");
+    let cid=null;
+    if(id.includes("@")) cid=await idDe(id.toLowerCase());
+    else cid=await cuentaPorUsuario(id);
+    const sn=cid?await db.doc("cuentas/"+cid).get():null, c=sn&&sn.exists?sn.data():null;
+    if(!c||await pbk(f.pw,c.salt)!==c.hash) return msg("Usuario, correo o contraseña incorrectos.");
     if(c.estado==="bloqueado") return msg("Tu cuenta está bloqueada. Contacta con el administrador.");
     sesion(cid,c);
     registrar("Inicio de sesión", c.nombre+" ("+PERFILES[c.rol]+")");
   },
   async reg(f){
-    const email=f.email.trim().toLowerCase(), nombre=f.nombre.trim();
+    const email=f.email.trim().toLowerCase(), nombre=f.nombre.trim(), usuario=normUsuario(f.usuario||"");
     if(!nombre||!/^\S+@\S+\.\S+$/.test(email)) return msg("Revisa tu nombre y tu correo electrónico.");
+    const eu=await validarUsuario(usuario,null); if(eu) return msg(eu);
     if(f.pw.length<6) return msg("La contraseña debe tener al menos 6 caracteres.");
     const cid=await idDe(email), ref=db.doc("cuentas/"+cid);
     if((await ref.get()).exists) return msg("Ya existe una cuenta con ese correo.");
-    const salt=rnd(), c={nombre,email,salt,hash:await pbk(f.pw,salt),rol:DEFAULT_ROL,estado:"activo",fecha:new Date().toISOString()};
+    const salt=rnd(), c={nombre,email,usuario,salt,hash:await pbk(f.pw,salt),rol:DEFAULT_ROL,estado:"activo",fecha:new Date().toISOString()};
     await ref.set(c); sesion(cid,c);
   },
   async forgot(f){
@@ -1342,7 +1359,7 @@ function renderAuth(mode){
   const back=`<p style="text-align:center;margin:14px 0 0"><button type="button" class="linkbtn" data-m="login">Volver a iniciar sesión</button></p>`;
   const F={
     login:`<h2>Koyasan Foods</h2><p class="sub">Accede para crear tus pedidos de cocina y gestionar el almacén.</p>${fld("Correo electrónico o usuario","id","text","username")}${fld("Contraseña","pw","password","current-password")}<button class="btn accent">Entrar</button><p style="text-align:center;margin:14px 0 0"><button type="button" class="linkbtn" data-m="forgot">¿Olvidaste tu contraseña?</button></p>`,
-    reg:`<h2>Crear cuenta</h2><p class="sub">Regístrate y pide acceso al administrador.</p>${fld("Nombre completo","nombre","text","name")}${fld("Correo electrónico","email","email","email")}${fld("Contraseña (mín. 6 caracteres)","pw","password","new-password")}<p class="hint" style="margin:2px 0 4px">Tu cuenta quedará pendiente de aprobación. El administrador te asignará el acceso que necesites (cocina, almacén, entradas, mermas...).</p><button class="btn accent">Registrarme</button>`,
+    reg:`<h2>Crear cuenta</h2><p class="sub">Regístrate y pide acceso al administrador.</p>${fld("Nombre completo","nombre","text","name")}${fld("Nombre de usuario (para entrar sin correo)","usuario","text","username")}${fld("Correo electrónico","email","email","email")}${fld("Contraseña (mín. 6 caracteres)","pw","password","new-password")}<p class="hint" style="margin:2px 0 4px">Tu cuenta quedará pendiente de aprobación. El administrador te asignará el acceso que necesites (cocina, almacén, entradas, mermas...).</p><button class="btn accent">Registrarme</button>`,
     forgot:`<h2>Restablecer contraseña</h2><p class="sub">Escribe tu correo. El administrador recibirá la solicitud y te dará un código para elegir una contraseña nueva.</p>${fld("Correo electrónico","email","email","email")}<button class="btn accent">Enviar solicitud</button><p style="text-align:center;margin:14px 0 0"><button type="button" class="linkbtn" data-m="code">Ya tengo un código</button></p>${back}`,
     code:`<h2>Nueva contraseña</h2><p class="sub">Introduce tu correo, el código del administrador y tu nueva contraseña.</p>${fld("Correo electrónico","email","email","email")}${fld("Código","codigo","text")}${fld("Nueva contraseña","pw","password","new-password")}<button class="btn accent">Cambiar contraseña</button>${back}`
   };
@@ -1411,7 +1428,7 @@ function renderUsuarios(){
   $("#adm-cards").innerHTML=`<div class="card"><div class="n">${cuentas.length}</div><div class="l">Usuarios registrados</div></div><div class="card"><div class="n accent">${resets.length}</div><div class="l">Restablecimientos</div></div><div class="card"><div class="n">${cuentas.filter(c=>c.estado==="bloqueado").length}</div><div class="l">Bloqueados</div></div>`;
   $("#t-rst tbody").innerHTML=resets.map(r=>`<tr><td>${esc(r.nombre)}</td><td>${esc(r.email)}</td><td>${fmtDate(r.fecha)}</td><td>${r.codigo&&Date.now()<r.expira?`<span class="pill accent" style="font-size:14px;letter-spacing:.08em">${esc(r.codigo)}</span>`:"—"}</td><td><button class="btn small" data-gen="${esc(r.id)}">Generar código</button> <button class="btn ghost" data-delr="${esc(r.id)}">Descartar</button></td></tr>`).join("");
   $("#e-rst").style.display=resets.length?"none":"block";
-  $("#t-usr tbody").innerHTML=cuentas.map(c=>`<tr><td>${esc(c.nombre)}</td><td>${esc(c.email)}</td><td>${fmtDate(c.fecha)}</td><td><select data-rolc="${esc(c.id)}">${opts(c.rol)}</select></td><td><button class="btn ghost" data-blk="${esc(c.id)}">${c.estado==="bloqueado"?"Desbloquear":"Bloquear"}</button> <button class="btn ghost" data-del="${esc(c.id)}">Eliminar</button></td></tr>`).join("");
+  $("#t-usr tbody").innerHTML=cuentas.map(c=>`<tr><td>${esc(c.nombre)}</td><td>${c.usuario?esc(c.usuario):'<span class="hint">—</span>'}</td><td>${esc(c.email)}</td><td>${fmtDate(c.fecha)}</td><td><select data-rolc="${esc(c.id)}">${opts(c.rol)}</select></td><td><button class="btn ghost" data-edu="${esc(c.id)}">Cambiar nombre</button> <button class="btn ghost" data-blk="${esc(c.id)}">${c.estado==="bloqueado"?"Desbloquear":"Bloquear"}</button> <button class="btn ghost" data-del="${esc(c.id)}">Eliminar</button></td></tr>`).join("");
   $("#e-usr").style.display=cuentas.length?"none":"block";
   // Ojo: "on" solo busca DENTRO de #t-usr / #t-rst (nunca en todo el documento),
   // porque productos y ubicaciones también usan data-del en sus propias filas y
@@ -1420,6 +1437,21 @@ function renderUsuarios(){
   const tRst=$("#t-rst"), tUsr=$("#t-usr");
   on(tRst,"data-gen",async id=>{ const cod=String(crypto.getRandomValues(new Uint32Array(1))[0]%1000000).padStart(6,"0"); await db.doc("resets/"+id).update({codigo:cod,expira:Date.now()+864e5}); toast("Código generado: "+cod); });
   on(tRst,"data-delr",async id=>{ await db.doc("resets/"+id).delete(); });
+  on(tUsr,"data-edu",id=>{
+    const c=cuentas.find(x=>x.id===id); if(!c) return;
+    abrirModal("Cambiar nombre de "+c.nombre,[
+      {label:"Nombre que se ve en la app y en los registros", name:"nombre", value:esc(c.nombre||"")},
+      {label:"Nombre de usuario para entrar (sin espacios ni tildes; vacío = solo con correo)", name:"usuario", value:esc(c.usuario||""), required:false}
+    ], async f=>{
+      const nombre=f.nombre.trim(), usuario=normUsuario(f.usuario);
+      if(!nombre) throw new Error("Escribe el nombre.");
+      const eu=usuario?await validarUsuario(usuario,id):""; if(eu) throw new Error(eu);
+      if(nombre===c.nombre&&usuario===normUsuario(c.usuario)) throw new Error("No has cambiado nada.");
+      await db.doc("cuentas/"+id).update({nombre,usuario});
+      registrar("Usuario modificado", (c.nombre!==nombre?c.nombre+" → "+nombre:nombre)+(usuario!==normUsuario(c.usuario)?" · usuario: "+(c.usuario||"—")+" → "+usuario:""));
+      toast("Usuario actualizado");
+    });
+  });
   on(tUsr,"data-blk",async id=>{ const c=cuentas.find(x=>x.id===id); const nuevo=c.estado==="bloqueado"?"activo":"bloqueado"; await db.doc("cuentas/"+id).update({estado:nuevo}); registrar(nuevo==="bloqueado"?"Usuario bloqueado":"Usuario desbloqueado", c.nombre+" ("+c.email+")"); });
   on(tUsr,"data-del",async id=>{ const c=cuentas.find(x=>x.id===id); if(await confirmar("¿Eliminar esta cuenta?")){ await db.doc("cuentas/"+id).delete(); registrar("Usuario eliminado", c?c.nombre+" ("+c.email+")":id); } });
   tUsr.querySelectorAll("[data-rolc]").forEach(sel=>{
@@ -1530,7 +1562,7 @@ function query(c,ord,lim){
     // con un error silencioso (atrapado por los try/catch del código) y
     // "Borrar todo el inventario" parecía terminar bien sin borrar nada.
     doc(id){ return docRef(c,id); },
-    async get(){ return new Promise(res=>{ const u=api.onSnapshot(s=>{u(); res(s);}); }); },
+    async get(){ return new Promise(res=>{ let snap=null; const u=api.onSnapshot(s=>{ if(!snap){ snap=s; res(s); } }); u(); }); },
     async add(data){
       const id="id"+Date.now()+Math.random().toString(36).slice(2,8);
       try{ await call("dbSet",c,id,JSON.stringify(data),false); }catch(e){ avisarError(e); throw e; }
@@ -3619,8 +3651,8 @@ function renderAll(){
 // Todo queda con quién y cuándo en la colección "produccion" y en el registro.
 // =====================================================================
 const rolActual=()=>document.body.dataset.rol||"";
-const puedeCocina=()=>["cocina","jefe_cocina","superusuario"].includes(rolActual());
-const puedeRecibir=()=>["almacen","superusuario"].includes(rolActual());
+const puedeCocina=()=>["cocina","jefe_cocina","operario","superusuario"].includes(rolActual());
+const puedeRecibir=()=>["almacen","operario","superusuario"].includes(rolActual());
 function diaLocal(iso){ const d=new Date(iso); if(isNaN(d)) return ""; return new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,10); }
 function horaLocal(iso){ const d=new Date(iso); return isNaN(d)?"":d.toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"}); }
 const normLote=s=>String(s||"").toUpperCase().replace(/[\s\-\._\/]/g,"");
@@ -3887,7 +3919,7 @@ init();
 <script>
 /* v26: si hay una versión más nueva publicada, recarga sola (evita copias viejas en caché) */
 (function(){
-  var APP_BUILD="v27";
+  var APP_BUILD="v28";
   if(location.protocol!=="https:"||!/github\.io$/.test(location.hostname)) return;
   fetch(location.pathname+"?nc="+Date.now(),{cache:"no-store"}).then(function(r){return r.text();}).then(function(t){
     var m=t.match(/var APP_BUILD="([^"]+)"/);
