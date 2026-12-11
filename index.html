@@ -17,7 +17,7 @@
     try{ localStorage.getItem("x"); st.push("almacenamiento=ok"); }catch(x){ st.push("almacenamiento=bloqueado"); }
     try{ st.push("poll="+(typeof poll)+" busy="+busy+" store="+(store===null?"null":typeof store)); }catch(x){ st.push("poll=sin definir (el script principal no arranco)"); }
     try{ var sc=document.scripts, k, t, ln, i2; for(k=0;k<sc.length;k++){ t=sc[k].textContent||""; if(t.length>100000){ ln=t.split("\n"); st.push("script"+k+" len="+t.length+" lineas="+ln.length); for(i2=1187;i2<=1189;i2++){ st.push("L"+(i2+1)+"="+JSON.stringify((ln[i2]||"").slice(0,70))); } } } var dl=document.documentElement.outerHTML.split("\n"); st.push("doc lineas="+dl.length+" D1189="+JSON.stringify((dl[1188]||"").slice(0,70))); }catch(x){ st.push("diag2 err "+x.message); }
-    st.push("version v31 (11/12/2026)");
+    st.push("version v32 (11/12/2026)");
     b.innerHTML='<p class="sub" style="margin:0 0 6px"><b>Diagnóstico de arranque</b></p><p class="sub" style="margin:0;word-break:break-word">'+esc(errs.join(" | ")||"sin errores de script")+'<br>'+esc(st.join(" · "))+'</p>';
   },6000);
 })();
@@ -746,7 +746,7 @@ body.cor-abierto{overflow:hidden}
         </div>
         <div class="hint" id="ia-inv" style="grid-column:1/-1"></div>
         <div><label>Producto</label><select name="iproducto" required></select></div>
-        <div><label>Ubicación</label><select name="iubicacion" required></select></div>
+        <div><label>Ubicación o lugar</label><select name="iubicacion" required></select></div>
         <div><label>Lote</label><input name="ilote" required></div>
         <div><label>Fecha de caducidad</label><input name="icaducidad" type="date" required></div>
         <div><label>Cantidad real contada</label><input name="icajas" type="number" min="0.001" step="any" required></div>
@@ -1083,7 +1083,7 @@ HAR001;Harina de trigo;KG;25;1;50;SEC-P1-E1-1;L2409;2027-03-01;125"></textarea>
     <div class="hoja-ruta" id="hoja-ruta" style="display:none"></div>
   </div>
 
-<p class="hint" style="text-align:center;margin-top:28px">Koyasan Foods · versión v31 (11/12/2026) · FEFO automático · Producción cocina</p>
+<p class="hint" style="text-align:center;margin-top:28px">Koyasan Foods · versión v32 (11/12/2026) · FEFO automático · Producción cocina</p>
 </main>
 <div id="auditoria" style="display:none;position:fixed;inset:0;z-index:55;background:rgba(31,42,36,.5);align-items:center;justify-content:center;padding:18px">
   <div style="background:#fff;border-radius:18px;max-width:720px;width:100%;max-height:85vh;display:flex;flex-direction:column;box-shadow:var(--shadow)">
@@ -1978,12 +1978,14 @@ $("#graf-desglose").addEventListener("change",()=>renderGraficaMermas());
 function porCodigo(a,b){ return String(a.codigo||"").localeCompare(String(b.codigo||""),"es",{numeric:true}); }
 function porNombre(a,b){ return String(a.nombre||"").localeCompare(String(b.nombre||""),"es",{numeric:true}); }
 function loteLibreSet(){
-  return new Set(entradas.filter(e=>restBase(e)>0).map(e=>e.id_ubicacion));
+  // los "otros lugares" escritos a mano (zona OTRO) pueden tener varios lotes a la vez
+  const otros=new Set(ubicaciones.filter(u=>u.zona==="OTRO").map(u=>u.id));
+  return new Set(entradas.filter(e=>restBase(e)>0&&!otros.has(e.id_ubicacion)).map(e=>e.id_ubicacion));
 }
 
 // ---- Detalle de cada tarjeta del inicio (se abre al pulsar la tarjeta) ----
 let detalleAbierto=null;
-const ZONA_TXT={SEC:"Seco / Muelle",CON:"Congelados",REF:"Refrigerado"};
+const ZONA_TXT={SEC:"Seco / Muelle",CON:"Congelados",REF:"Refrigerado",OTRO:"Otro lugar"};
 function ubiTxt(id){ const u=ubicaciones.find(x=>x.id===id); return u?`${esc(u.codigo)} <span class="hint" style="margin:0">(${ZONA_TXT[u.zona]||esc(u.zona||"")})</span>`:"?"; }
 function tabla(cols,filas){ return `<table><thead><tr>${cols.map(c=>`<th>${c}</th>`).join("")}</tr></thead><tbody>${filas.join("")}</tbody></table>`; }
 function porCaducidad(a,b){ return String(a.fecha_caducidad||"").localeCompare(String(b.fecha_caducidad||"")); }
@@ -2990,7 +2992,15 @@ function combo(sel,cfg){
 const RE_UBI=/^(SEC|CON|REF)-P(\d+)-E(\d+)-(\d+)$/i;
 async function crearUbicacion(codigo){
   const m=String(codigo||"").toUpperCase().match(RE_UBI);
-  if(!m) throw new Error("El código debe ser como SEC-P1-E2-3 (zona-pasillo-estantería-posición).");
+  if(!m){
+    const nombre=String(codigo||"").trim().replace(/\s+/g," ");
+    if(nombre.length<2) throw new Error("Escribe el nombre del lugar.");
+    if(nombre.length>40) throw new Error("El nombre del lugar es demasiado largo (máx. 40 letras).");
+    if(ubicaciones.some(u=>u.codigo.toLowerCase()===nombre.toLowerCase())) throw new Error("El lugar «"+nombre+"» ya existe.");
+    const r=await db.collection("ubicaciones").add({codigo:nombre, zona:"OTRO", pasillo:0, estanteria:0, posicion:0, libre_texto:true, creado:new Date().toISOString()});
+    registrar("Lugar creado", nombre+" (escrito a mano, desde Inventario real)");
+    return r.id;
+  }
   const cod=`${m[1]}-P${+m[2]}-E${+m[3]}-${+m[4]}`;
   if(ubicaciones.some(u=>u.codigo.toUpperCase()===cod)) throw new Error("La ubicación "+cod+" ya existe.");
   const r=await db.collection("ubicaciones").add({codigo:cod, zona:m[1].toUpperCase(), pasillo:+m[2], estanteria:+m[3], posicion:+m[4], creado:new Date().toISOString()});
@@ -3038,10 +3048,10 @@ const comboProd=combo($("#f-inv [name=iproducto]"),{
   alCambiar:nuevo=>{ $("#inv-nuevo").style.display=nuevo?"":"none"; }
 });
 const comboUbi=combo($("#f-inv [name=iubicacion]"),{
-  placeholder:"Ej. SEC-P1-E2-3",
+  placeholder:"SEC-P1-E2-3 o un lugar, ej. Cámara pescado",
   lista:()=>{ const oc=loteLibreSet(); return ubicaciones.filter(u=>!oc.has(u.id)).sort(porCodigo).map(u=>({id:u.id, txt:u.codigo})); },
   noLibre:t=>{ const u=ubicaciones.find(x=>x.codigo.toLowerCase()===t.toLowerCase()); return u?"La ubicación "+esc(u.codigo)+" ya está ocupada por otro lote. Elige otra libre.":""; },
-  avisoNuevo:t=>RE_UBI.test(t)?"Ubicación nueva "+esc(t.toUpperCase())+": se creará al guardar.":"No existe. Escribe el código así: zona-pasillo-estantería-posición, por ejemplo SEC-P1-E2-3."
+  avisoNuevo:t=>RE_UBI.test(t)?"Ubicación nueva "+esc(t.toUpperCase())+": se creará al guardar.":"Lugar nuevo «"+esc(t)+"» (no es una estantería): se creará al guardar y puede tener varios lotes."
 });
 $("#inv-abrir").onclick=()=>{ $("#inv-caja").style.display=""; $("#inv-abrir").style.display="none"; setTimeout(()=>comboProd.inp.focus(),50); };
 $("#inv-cerrar").onclick=()=>{ $("#inv-caja").style.display="none"; $("#inv-abrir").style.display=""; };
@@ -3057,7 +3067,6 @@ $("#f-inv").addEventListener("submit", async e=>{
     if(!su.value){
       const ocu=ubicaciones.find(x=>x.codigo.toLowerCase()===tu.toLowerCase());
       if(ocu) throw new Error("La ubicación "+ocu.codigo+" ya está ocupada por otro lote.");
-      if(!RE_UBI.test(tu)) throw new Error("La ubicación debe escribirse como SEC-P1-E2-3.");
     }
     const lote=String(form.querySelector("[name=ilote]").value||"").trim(), cad=form.querySelector("[name=icaducidad]").value, cant=parseFloat(form.querySelector("[name=icajas]").value);
     if(!lote||!cad||!(cant>0)) throw new Error("Rellena lote, caducidad y cantidad.");
@@ -3409,6 +3418,14 @@ function renderMapa(){
       }).join("")}</div>`;
     cont.appendChild(div);
   });
+  const otros=ubicaciones.filter(u=>u.zona==="OTRO").sort(porCodigo);
+  if(otros.length){
+    const div=document.createElement("div"); div.className="almacen-zona";
+    div.innerHTML=`<h3>Otros lugares</h3><p class="sub">${otros.length} lugar(es) escritos a mano · pueden tener varios lotes</p>
+      <div class="slots">${otros.map(u=>{ const n=entradas.filter(e=>e.id_ubicacion===u.id&&restBase(e)>0).length;
+        return `<div class="slot ${n?'ocupado':'libre'}" title="${esc(u.codigo)}" style="min-width:120px"><span>${n?n+" lote(s)":"Vacío"}</span><span class="cod">${esc(u.codigo)}</span></div>`; }).join("")}</div>`;
+    cont.appendChild(div);
+  }
   if(!cont.innerHTML) cont.innerHTML = `<div class="empty">Todavia no hay ubicaciones creadas.</div>`;
 }
 
@@ -4104,7 +4121,7 @@ init();
 <script>
 /* v26: si hay una versión más nueva publicada, recarga sola (evita copias viejas en caché) */
 (function(){
-  var APP_BUILD="v31";
+  var APP_BUILD="v32";
   if(location.protocol!=="https:"||!/github\.io$/.test(location.hostname)) return;
   fetch(location.pathname+"?nc="+Date.now(),{cache:"no-store"}).then(function(r){return r.text();}).then(function(t){
     var m=t.match(/var APP_BUILD="([^"]+)"/);
