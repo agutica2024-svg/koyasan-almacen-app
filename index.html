@@ -17,7 +17,7 @@
     try{ localStorage.getItem("x"); st.push("almacenamiento=ok"); }catch(x){ st.push("almacenamiento=bloqueado"); }
     try{ st.push("poll="+(typeof poll)+" busy="+busy+" store="+(store===null?"null":typeof store)); }catch(x){ st.push("poll=sin definir (el script principal no arranco)"); }
     try{ var sc=document.scripts, k, t, ln, i2; for(k=0;k<sc.length;k++){ t=sc[k].textContent||""; if(t.length>100000){ ln=t.split("\n"); st.push("script"+k+" len="+t.length+" lineas="+ln.length); for(i2=1187;i2<=1189;i2++){ st.push("L"+(i2+1)+"="+JSON.stringify((ln[i2]||"").slice(0,70))); } } } var dl=document.documentElement.outerHTML.split("\n"); st.push("doc lineas="+dl.length+" D1189="+JSON.stringify((dl[1188]||"").slice(0,70))); }catch(x){ st.push("diag2 err "+x.message); }
-    st.push("version v29 (11/12/2026)");
+    st.push("version v30 (11/12/2026)");
     b.innerHTML='<p class="sub" style="margin:0 0 6px"><b>Diagnóstico de arranque</b></p><p class="sub" style="margin:0;word-break:break-word">'+esc(errs.join(" | ")||"sin errores de script")+'<br>'+esc(st.join(" · "))+'</p>';
   },6000);
 })();
@@ -581,6 +581,12 @@ body.cor-abierto{overflow:hidden}
 .pw-wrap input{width:100%;padding-right:46px!important}
 .pw-ojo{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:38px;height:38px;display:flex;align-items:center;justify-content:center;border:0;background:transparent;color:var(--muted,#667);cursor:pointer;border-radius:8px;padding:0}
 .pw-ojo:hover,.pw-ojo:focus-visible{color:var(--accent);background:rgba(0,0,0,.04)}
+
+/* v30: campos escribibles en Inventario real */
+.combo input{width:100%}
+.combo-aviso{font-size:12.5px;margin-top:5px;color:var(--warn,#b54);display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.combo-aviso:empty{display:none}
+.combo-aviso .btn{padding:5px 10px;font-size:12.5px}
 </style>
 </head>
 <body>
@@ -737,7 +743,8 @@ body.cor-abierto{overflow:hidden}
       </form>
       <div class="hint" id="hint-inv"></div>
       <button class="btn accent" form="f-inv">Guardar y registrar otro</button>
-      <button class="btn ghost" type="button" id="inv-nuevo-prod">Producto nuevo</button>
+      <button class="btn ghost" type="button" id="inv-nuevo-prod">+ Producto nuevo</button>
+      <button class="btn ghost" type="button" id="inv-nueva-ubi">+ Ubicación nueva</button>
     </section>
     <section class="panel">
       <h2>Registrado en el inventario</h2>
@@ -1052,7 +1059,7 @@ HAR001;Harina de trigo;KG;25;1;50;SEC-P1-E1-1;L2409;2027-03-01;125"></textarea>
     <div class="hoja-ruta" id="hoja-ruta" style="display:none"></div>
   </div>
 
-<p class="hint" style="text-align:center;margin-top:28px">Koyasan Foods · versión v29 (11/12/2026) · FEFO automático · Producción cocina</p>
+<p class="hint" style="text-align:center;margin-top:28px">Koyasan Foods · versión v30 (11/12/2026) · FEFO automático · Producción cocina</p>
 </main>
 <div id="auditoria" style="display:none;position:fixed;inset:0;z-index:55;background:rgba(31,42,36,.5);align-items:center;justify-content:center;padding:18px">
   <div style="background:#fff;border-radius:18px;max-width:720px;width:100%;max-height:85vh;display:flex;flex-direction:column;box-shadow:var(--shadow)">
@@ -2919,6 +2926,105 @@ $("#cor-bg").addEventListener("click",e=>{if(e.target.id==="cor-bg")corCerrar();
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&$("#cor-bg").style.display!=="none"&&$("#modal-edit").style.display!=="flex")corCerrar();});
 $("#cor-f").addEventListener("change",()=>{corLimite=20;renderCorregir();});
 { const _ra=renderAll; renderAll=function(){ _ra.apply(this,arguments); try{ renderCorregir(); }catch(_){ } }; }
+
+// ---- v30: Inventario real · escribir producto/ubicación y crearlos a mano ----
+function combo(sel,cfg){
+  sel.style.display="none"; sel.removeAttribute("required");
+  const wrap=document.createElement("div"); wrap.className="combo";
+  const inp=document.createElement("input"); inp.type="text"; inp.placeholder=cfg.placeholder; inp.autocomplete="off"; inp.setAttribute("aria-label",cfg.placeholder);
+  const dl=document.createElement("datalist"); dl.id="dl-"+sel.name; inp.setAttribute("list",dl.id);
+  const aviso=document.createElement("div"); aviso.className="combo-aviso";
+  wrap.append(inp,dl,aviso); sel.parentNode.insertBefore(wrap,sel.nextSibling);
+  const norm=t=>String(t||"").trim().toLowerCase();
+  const buscar=()=>{
+    const t=norm(inp.value), it=cfg.lista();
+    if(!t){ sel.value=""; aviso.innerHTML=""; return; }
+    const o=it.find(o=>norm(o.txt)===t)||it.find(o=>(o.alias||[]).some(a=>norm(a)===t));
+    if(o){ sel.value=o.id; aviso.innerHTML=""; sel.dispatchEvent(new Event("change",{bubbles:true})); return; }
+    sel.value="";
+    const extra=cfg.noLibre?cfg.noLibre(inp.value.trim()):"";
+    aviso.innerHTML=(extra||"No existe todavía.")+(extra?"":` <button type="button" class="btn ghost small">${esc(cfg.etiquetaCrear(inp.value.trim()))}</button>`);
+    const b=aviso.querySelector("button"); if(b) b.onclick=()=>cfg.crear(inp.value.trim());
+  };
+  inp.addEventListener("input",e=>{ e.stopPropagation(); buscar(); });
+  inp.addEventListener("change",e=>{ e.stopPropagation(); buscar(); });
+  const api={
+    refrescar(forzar){
+      dl.innerHTML=cfg.lista().map(o=>`<option value="${esc(o.txt)}">`).join("");
+      if(!forzar && document.activeElement===inp) return;
+      const o=cfg.lista().find(o=>o.id===sel.value);
+      if(o){ inp.value=o.txt; aviso.innerHTML=""; } else if(forzar||!aviso.innerHTML) inp.value="";
+    },
+    elegir(id){ sel.value=id; api.refrescar(true); sel.dispatchEvent(new Event("change",{bubbles:true})); },
+    inp
+  };
+  sel.closest("form").addEventListener("input",e=>{ if(e.target!==inp) api.refrescar(true); });
+  sel.closest("form").addEventListener("reset",()=>setTimeout(()=>{ inp.value=""; aviso.innerHTML=""; },0));
+  return api;
+}
+const RE_UBI=/^(SEC|CON|REF)-P(\d+)-E(\d+)-(\d+)$/i;
+async function crearUbicacion(codigo){
+  const m=String(codigo||"").toUpperCase().match(RE_UBI);
+  if(!m) throw new Error("El código debe ser como SEC-P1-E2-3 (zona-pasillo-estantería-posición).");
+  const cod=`${m[1]}-P${+m[2]}-E${+m[3]}-${+m[4]}`;
+  if(ubicaciones.some(u=>u.codigo.toUpperCase()===cod)) throw new Error("La ubicación "+cod+" ya existe.");
+  const r=await db.collection("ubicaciones").add({codigo:cod, zona:m[1].toUpperCase(), pasillo:+m[2], estanteria:+m[3], posicion:+m[4], creado:new Date().toISOString()});
+  registrar("Ubicación creada", cod+" (desde Inventario real)");
+  return r.id;
+}
+function modalNuevaUbicacion(texto){
+  const m=String(texto||"").toUpperCase().match(RE_UBI);
+  abrirModal("Ubicación nueva",[
+    {label:"Zona", name:"zona", type:"select", value:m?m[1]:"SEC", options:[{value:"SEC",label:"Seco / Muelle"},{value:"REF",label:"Refrigerado"},{value:"CON",label:"Congelados"}]},
+    {label:"Pasillo", name:"pasillo", type:"number", min:1, value:m?+m[2]:""},
+    {label:"Estantería", name:"estanteria", type:"number", min:1, value:m?+m[3]:""},
+    {label:"Posición", name:"posicion", type:"number", min:1, value:m?+m[4]:""}
+  ], async f=>{
+    const id=await crearUbicacion(`${f.zona}-P${f.pasillo}-E${f.estanteria}-${f.posicion}`);
+    renderInventario(); comboUbi.elegir(id); toast("Ubicación creada y elegida");
+  });
+}
+function modalNuevoProducto(texto){
+  abrirModal("Producto nuevo",[
+    {label:"Nombre del producto", name:"nombre", value:esc(texto||"")},
+    {label:"Cámara (para el código automático)", name:"cam", type:"select", value:"SEC", options:[{value:"SEC",label:"Seco"},{value:"REF",label:"Refrigerado"},{value:"CON",label:"Congelado"}]},
+    {label:"Código artículo (déjalo vacío y se pone solo)", name:"codigo", value:"", required:false},
+    {label:"Unidad", name:"unidad", type:"select", value:"KG", options:[{value:"KG",label:"KG"},{value:"Litros",label:"Litros"},{value:"Uds",label:"Uds"}]},
+    {label:"Contenido de cada envase (kg / L / uds)", name:"cantidad", type:"number", min:0.001, step:"any", value:1},
+    {label:"Envases por caja", name:"envases", type:"number", min:1, value:1},
+    {label:"Stock mínimo", name:"minimo", type:"number", min:0, step:"any", value:0}
+  ], async f=>{
+    const nombre=f.nombre.trim(); if(!nombre) throw new Error("Escribe el nombre del producto.");
+    if(productos.some(p=>String(p.nombre).toLowerCase()===nombre.toLowerCase())) throw new Error("Ya hay un producto con ese nombre.");
+    const codigo=(f.codigo.trim()||spSiguiente(f.cam)).toUpperCase();
+    if(productos.some(p=>String(p.codigo).toUpperCase()===codigo)) throw new Error("El código "+codigo+" ya existe.");
+    const cant=parseFloat(String(f.cantidad).replace(",",".")), env=parseInt(f.envases,10);
+    if(!(cant>0)) throw new Error("El contenido del envase debe ser mayor que 0.");
+    if(!(env>=1)) throw new Error("Los envases por caja deben ser 1 o más.");
+    const r=await db.collection("productos").add({codigo,nombre,unidad:f.unidad,cantidad:cant,envases_por_caja:env,stock_minimo:parseFloat(f.minimo)||0,id_proveedor:"",precio:0,creado:new Date().toISOString()});
+    registrar("Producto creado", codigo+" · "+nombre+" (desde Inventario real)");
+    renderInventario(); comboProd.elegir(r.id); toast("Producto creado y elegido");
+  });
+}
+const comboProd=combo($("#f-inv [name=iproducto]"),{
+  placeholder:"Nombre o código",
+  lista:()=>[...productos].sort(porNombre).map(p=>({id:p.id, txt:p.nombre+" · "+p.codigo, alias:[p.nombre,p.codigo]})),
+  etiquetaCrear:t=>"+ Crear producto «"+t+"»",
+  crear:t=>modalNuevoProducto(t)
+});
+const comboUbi=combo($("#f-inv [name=iubicacion]"),{
+  placeholder:"Ej. SEC-P1-E2-3",
+  lista:()=>{ const oc=loteLibreSet(); return ubicaciones.filter(u=>!oc.has(u.id)).sort(porCodigo).map(u=>({id:u.id, txt:u.codigo})); },
+  noLibre:t=>{ const u=ubicaciones.find(x=>x.codigo.toLowerCase()===t.toLowerCase()); return u?"La ubicación "+esc(u.codigo)+" ya está ocupada por otro lote. Elige otra libre.":""; },
+  etiquetaCrear:t=>RE_UBI.test(t)?"+ Crear ubicación "+t.toUpperCase():"+ Crear ubicación nueva",
+  crear:async t=>{ if(RE_UBI.test(t)){ try{ const id=await crearUbicacion(t); renderInventario(); comboUbi.elegir(id); toast("Ubicación creada y elegida"); }catch(e){ toast(e.message); } } else modalNuevaUbicacion(t); }
+});
+$("#inv-nuevo-prod").onclick=()=>modalNuevoProducto(comboProd.inp.value&&!$("#f-inv [name=iproducto]").value?comboProd.inp.value.trim():"");
+$("#inv-nueva-ubi").onclick=()=>modalNuevaUbicacion(comboUbi.inp.value.trim());
+{ const _ri=renderInventario; renderInventario=function(){ _ri.apply(this,arguments); try{
+  if(!comboProd.inp.value.trim()) $("#f-inv [name=iproducto]").selectedIndex=-1;
+  if(!comboUbi.inp.value.trim()) $("#f-inv [name=iubicacion]").selectedIndex=-1;
+  comboProd.refrescar(); comboUbi.refrescar(); actualizarMedidaInv(); }catch(_){ } }; }
 $("#btn-importar").onclick=async()=>{
   const btn=$("#btn-importar"), texto=$("#imp-texto").value;
   const out=$("#imp-resultado");
@@ -3572,7 +3678,7 @@ function fotoPrevInv(otro){
 $("#f-inv [name=ifoto_cam]").addEventListener("change",()=>fotoPrevInv("cam"));
 $("#f-inv [name=ifoto]").addEventListener("change",()=>fotoPrevInv("gal"));
 $("#f-inv [name=ifecha]").value=hoyLocal();
-$("#inv-nuevo-prod").onclick=()=>showView("productos");
+
 function actualizarMedidaInv(){
   const p=productos.find(x=>x.id===$("#f-inv [name=iproducto]").value);
   const sel=$("#f-inv [name=imedida]"), prev=sel.value; sel.innerHTML=UNIT_OPTS(p); if(prev) sel.value=prev;
@@ -3940,7 +4046,7 @@ init();
 <script>
 /* v26: si hay una versión más nueva publicada, recarga sola (evita copias viejas en caché) */
 (function(){
-  var APP_BUILD="v29";
+  var APP_BUILD="v30";
   if(location.protocol!=="https:"||!/github\.io$/.test(location.hostname)) return;
   fetch(location.pathname+"?nc="+Date.now(),{cache:"no-store"}).then(function(r){return r.text();}).then(function(t){
     var m=t.match(/var APP_BUILD="([^"]+)"/);
