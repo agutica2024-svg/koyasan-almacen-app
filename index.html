@@ -17,7 +17,7 @@
     try{ localStorage.getItem("x"); st.push("almacenamiento=ok"); }catch(x){ st.push("almacenamiento=bloqueado"); }
     try{ st.push("poll="+(typeof poll)+" busy="+busy+" store="+(store===null?"null":typeof store)); }catch(x){ st.push("poll=sin definir (el script principal no arranco)"); }
     try{ var sc=document.scripts, k, t, ln, i2; for(k=0;k<sc.length;k++){ t=sc[k].textContent||""; if(t.length>100000){ ln=t.split("\n"); st.push("script"+k+" len="+t.length+" lineas="+ln.length); for(i2=1187;i2<=1189;i2++){ st.push("L"+(i2+1)+"="+JSON.stringify((ln[i2]||"").slice(0,70))); } } } var dl=document.documentElement.outerHTML.split("\n"); st.push("doc lineas="+dl.length+" D1189="+JSON.stringify((dl[1188]||"").slice(0,70))); }catch(x){ st.push("diag2 err "+x.message); }
-    st.push("version v33 (11/12/2026)");
+    st.push("version v34 (11/12/2026)");
     b.innerHTML='<p class="sub" style="margin:0 0 6px"><b>Diagnóstico de arranque</b></p><p class="sub" style="margin:0;word-break:break-word">'+esc(errs.join(" | ")||"sin errores de script")+'<br>'+esc(st.join(" · "))+'</p>';
   },6000);
 })();
@@ -597,6 +597,23 @@ body.cor-abierto{overflow:hidden}
   #t-inv td[data-l]::before{content:attr(data-l)": ";font-size:11px;color:var(--muted,#667)}
   #t-inv td[data-l="Observación"]:empty{display:none}
 }
+
+/* v34: historial de movimientos */
+.his-filtros{display:grid;grid-template-columns:2fr 1fr 1fr auto auto;gap:8px;align-items:end}
+.his-filtros input,.his-filtros select{width:100%}
+.his-f{display:flex;flex-direction:column;font-size:11.5px;color:var(--muted,#667);gap:2px}
+.his-conf{margin-top:18px;padding:14px;border:1px solid var(--line);border-radius:12px;background:color-mix(in srgb,var(--line) 18%,transparent)}
+#t-his td:nth-child(1){white-space:nowrap}
+#t-his td:nth-child(3){font-weight:600}
+@media (max-width:700px){
+  .his-filtros{grid-template-columns:1fr 1fr}
+  .his-filtros #his-q{grid-column:1/-1}
+  #t-his thead{display:none}
+  #t-his tr{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;padding:9px 0;border-bottom:1px solid var(--line)}
+  #t-his td{border:0!important;padding:0!important}
+  #t-his td:nth-child(3),#t-his td:nth-child(4){grid-column:1/-1}
+  #t-his td:nth-child(2){text-align:right;color:var(--muted,#667)}
+}
 </style>
 </head>
 <body>
@@ -962,6 +979,12 @@ HAR001;Harina de trigo;KG;25;1;50;SEC-P1-E1-1;L2409;2027-03-01;125"></textarea>
 
   <div class="view" id="v-usuarios">
     <div class="cards" id="adm-cards"></div>
+    <section class="panel" id="panel-historial">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+        <div><h2 style="margin-bottom:4px">Historial de movimientos</h2><p class="sub" style="margin:0">Todo lo que hacen los usuarios: entradas, pedidos, producción, mermas, correcciones, inicios de sesión… <span id="his-resumen"></span></p></div>
+        <button type="button" class="btn accent" id="his-abrir">Abrir historial</button>
+      </div>
+    </section>
     <section class="panel" id="panel-corregir">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
         <div><h2 style="margin-bottom:4px">Corregir inventario</h2><p class="sub" style="margin:0">Corrige errores de registro: lote, caducidad, ubicación, cantidades o producto equivocado. <span id="cor-resumen"></span></p></div>
@@ -1084,7 +1107,7 @@ HAR001;Harina de trigo;KG;25;1;50;SEC-P1-E1-1;L2409;2027-03-01;125"></textarea>
     <div class="hoja-ruta" id="hoja-ruta" style="display:none"></div>
   </div>
 
-<p class="hint" style="text-align:center;margin-top:28px">Koyasan Foods · versión v33 (11/12/2026) · FEFO automático · Producción cocina</p>
+<p class="hint" style="text-align:center;margin-top:28px">Koyasan Foods · versión v34 (11/12/2026) · FEFO automático · Producción cocina</p>
 </main>
 <div id="auditoria" style="display:none;position:fixed;inset:0;z-index:55;background:rgba(31,42,36,.5);align-items:center;justify-content:center;padding:18px">
   <div style="background:#fff;border-radius:18px;max-width:720px;width:100%;max-height:85vh;display:flex;flex-direction:column;box-shadow:var(--shadow)">
@@ -1123,6 +1146,36 @@ HAR001;Harina de trigo;KG;25;1;50;SEC-P1-E1-1;L2409;2027-03-01;125"></textarea>
       <div style="overflow-x:auto"><table id="t-cor-h"><thead><tr><th>Fecha</th><th>Usuario</th><th>Producto</th><th>Lote</th><th>Cambio</th><th>Motivo</th></tr></thead><tbody></tbody></table></div>
       <div class="empty" id="e-cor-h" style="display:none">Todavía no hay correcciones.</div>
     
+  </div>
+</div>
+<div id="his-bg" class="cor-bg" style="display:none" role="dialog" aria-modal="true" aria-labelledby="his-tit">
+  <div class="cor-box">
+    <div class="cor-cab"><h2 id="his-tit" style="margin:0">Historial de movimientos</h2><button type="button" class="btn ghost" id="his-cerrar">✕ Cerrar</button></div>
+    <p class="sub">Quién ha hecho qué y cuándo. Solo lo ve el administrador.</p>
+    <div class="his-filtros">
+      <input id="his-q" type="search" placeholder="Buscar producto, lote, detalle…">
+      <select id="his-u"><option value="">Todos los usuarios</option></select>
+      <select id="his-a"><option value="">Todas las acciones</option></select>
+      <label class="his-f">Desde <input id="his-d" type="date"></label>
+      <label class="his-f">Hasta <input id="his-h" type="date"></label>
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:6px 0 10px">
+      <span class="hint" id="his-cuenta" style="margin:0"></span>
+      <button type="button" class="btn ghost" id="his-excel">⬇ Descargar en Excel</button>
+    </div>
+    <div style="overflow-x:auto"><table id="t-his"><thead><tr><th>Fecha y hora</th><th>Usuario</th><th>Acción</th><th>Detalle</th></tr></thead><tbody></tbody></table></div>
+    <div class="empty" id="e-his" style="display:none">No hay movimientos con esos filtros.</div>
+    <div style="text-align:center;margin-top:10px"><button type="button" class="btn ghost" id="his-mas" style="display:none">Ver más</button></div>
+    <div class="his-conf">
+      <h3 style="margin:0 0 6px;font-size:15px">Cuánto tiempo se guarda el historial</h3>
+      <p class="sub" style="margin:0 0 10px">Lo que sea más antiguo se borra solo (se revisa cada día al entrar el administrador). Descarga el Excel antes si quieres conservarlo.</p>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+        <select id="his-ret"><option value="0">Guardar siempre (no borrar)</option><option value="30">Borrar lo de más de 30 días</option><option value="90">Borrar lo de más de 3 meses</option><option value="180">Borrar lo de más de 6 meses</option><option value="365">Borrar lo de más de 1 año</option><option value="730">Borrar lo de más de 2 años</option></select>
+        <button type="button" class="btn accent" id="his-ret-guardar">Guardar</button>
+        <button type="button" class="btn ghost" id="his-limpiar" style="color:var(--warn)">Borrar ahora lo antiguo</button>
+      </div>
+      <p class="hint" id="his-ret-info" style="margin:8px 0 0"></p>
+    </div>
   </div>
 </div>
 <div id="confirmar-modal" style="display:none;position:fixed;inset:0;z-index:80;background:rgba(31,42,36,.5);align-items:center;justify-content:center;padding:18px">
@@ -3212,6 +3265,91 @@ function excelInventario(){
 }
 $("#btn-inv-excel").onclick=()=>{ if(!entradas.length&&!productos.length){ toast("Todavía no hay inventario que exportar."); return; } excelInventario(); };
 
+
+// ---- v34: Historial de movimientos (administrador) con borrado automático ----
+let hisLimite=50, hisCfg={dias:0};
+const hisTodos=()=>Object.entries((store&&store.auditoria)||{}).map(([id,d])=>({id,...d})).filter(a=>a.fecha).sort((a,b)=>String(b.fecha).localeCompare(String(a.fecha)));
+function hisFiltrados(){
+  const q=($("#his-q").value||"").trim().toLowerCase(), u=$("#his-u").value, a=$("#his-a").value, d=$("#his-d").value, h=$("#his-h").value;
+  return hisTodos().filter(x=>{
+    if(u&&x.usuario!==u) return false;
+    if(a&&x.accion!==a) return false;
+    const f=new Date(x.fecha), dia=new Date(f-f.getTimezoneOffset()*60000).toISOString().slice(0,10);
+    if(d&&dia<d) return false; if(h&&dia>h) return false;
+    return !q||[x.usuario,x.accion,x.detalle].some(v=>String(v||"").toLowerCase().includes(q));
+  });
+}
+function renderHistorial(){
+  const todos=hisTodos();
+  const rs=$("#his-resumen"); if(rs){ const mas=todos.length?todos[todos.length-1].fecha:null;
+    rs.textContent=`· ${todos.length} registros${mas?" desde el "+new Date(mas).toLocaleDateString("es-ES"):""} · ${+hisCfg.dias?"se borra lo de más de "+hisTxt(hisCfg.dias):"se guarda siempre"}.`; }
+  if($("#his-bg").style.display==="none") return;
+  const selOpts=(el,vals,def)=>{ const v=el.value; el.innerHTML=`<option value="">${def}</option>`+vals.map(x=>`<option${x===v?" selected":""}>${esc(x)}</option>`).join(""); };
+  selOpts($("#his-u"),[...new Set(todos.map(x=>x.usuario).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"es")),"Todos los usuarios");
+  selOpts($("#his-a"),[...new Set(todos.map(x=>x.accion).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"es")),"Todas las acciones");
+  const f=hisFiltrados(), vis=f.slice(0,hisLimite);
+  $("#his-cuenta").textContent=`${f.length} movimiento(s)${f.length!==todos.length?" de "+todos.length:""}`;
+  $("#e-his").style.display=f.length?"none":"block";
+  $("#his-mas").style.display=f.length>hisLimite?"":"none"; $("#his-mas").textContent=`Ver más (${f.length-hisLimite} más)`;
+  $("#t-his tbody").innerHTML=vis.map(x=>`<tr><td>${fmtFechaHora(x.fecha)}</td><td>${esc(x.usuario||"")}</td><td>${esc(x.accion||"")}</td><td>${esc(x.detalle||"")}</td></tr>`).join("");
+  $("#his-ret").value=String(+hisCfg.dias||0);
+  $("#his-ret-info").textContent=hisCfg.ultimaLimpieza?`Última limpieza: ${fmtFechaHora(hisCfg.ultimaLimpieza)}${hisCfg.borrados!=null?" · se borraron "+hisCfg.borrados+" registros":""}.`:"";
+}
+const hisTxt=d=>({30:"30 días",90:"3 meses",180:"6 meses",365:"1 año",730:"2 años"})[+d]||(d+" días");
+async function hisCargarCfg(){ try{ const sn=await db.doc("config/historial").get(); hisCfg=sn.exists?sn.data():{dias:0}; }catch(_){ } }
+async function hisLimpiar(manual){
+  const dias=+hisCfg.dias||0; if(!dias) { if(manual) toast("El historial está configurado para guardarse siempre."); return 0; }
+  const corte=new Date(Date.now()-dias*86400000).toISOString();
+  const viejos=hisTodos().filter(x=>String(x.fecha)<corte);
+  if(viejos.length) await borrarEnBloque(viejos.map(x=>["auditoria",x.id]));
+  hisCfg={...hisCfg, ultimaLimpieza:new Date().toISOString(), borrados:viejos.length};
+  await db.doc("config/historial").set(hisCfg);
+  if(viejos.length) registrar("Historial limpiado", viejos.length+" registros de más de "+hisTxt(dias)+(manual?" (a mano)":" (automático)"));
+  return viejos.length;
+}
+async function hisAuto(){
+  if(!(esPropietario||admOn)) return;
+  await hisCargarCfg();
+  const ult=hisCfg.ultimaLimpieza?new Date(hisCfg.ultimaLimpieza).getTime():0;
+  if(+hisCfg.dias>0 && Date.now()-ult>20*3600000){ try{ await hisLimpiar(false); }catch(_){ } }
+  renderHistorial();
+}
+$("#his-abrir").onclick=async()=>{ hisLimite=50; $("#his-bg").style.display="flex"; document.body.classList.add("cor-abierto"); await hisCargarCfg(); renderHistorial(); };
+const hisCerrar=()=>{ $("#his-bg").style.display="none"; document.body.classList.remove("cor-abierto"); };
+$("#his-cerrar").onclick=hisCerrar;
+$("#his-bg").addEventListener("click",e=>{ if(e.target.id==="his-bg") hisCerrar(); });
+["his-q","his-u","his-a","his-d","his-h"].forEach(id=>$("#"+id).addEventListener("input",()=>{ hisLimite=50; renderHistorial(); }));
+$("#his-mas").onclick=()=>{ hisLimite+=50; renderHistorial(); };
+$("#his-ret-guardar").onclick=async()=>{
+  const dias=+$("#his-ret").value;
+  hisCfg={...hisCfg, dias, por:quienSoy(), cambiado:new Date().toISOString()};
+  await db.doc("config/historial").set(hisCfg);
+  registrar("Configuración del historial", dias?"Se borrará lo de más de "+hisTxt(dias):"Se guarda siempre");
+  toast(dias?"Guardado: se borrará lo de más de "+hisTxt(dias):"Guardado: el historial se guarda siempre");
+  renderHistorial();
+};
+$("#his-limpiar").onclick=async()=>{
+  const dias=+$("#his-ret").value; if(!dias){ toast("Elige primero cuánto tiempo guardar y pulsa Guardar."); return; }
+  const corte=new Date(Date.now()-dias*86400000).toISOString(), n=hisTodos().filter(x=>String(x.fecha)<corte).length;
+  if(!n){ toast("No hay registros de más de "+hisTxt(dias)+"."); return; }
+  if(!await confirmar(`Se borrarán ${n} registro(s) del historial con más de ${hisTxt(dias)}. No se puede deshacer. ¿Seguir?`)) return;
+  hisCfg={...hisCfg,dias}; const b=await hisLimpiar(true); toast(b+" registros borrados"); renderHistorial();
+};
+$("#his-excel").onclick=()=>{
+  const f=hisFiltrados(); if(!f.length){ toast("No hay movimientos que descargar."); return; }
+  const ahora=new Date(), hoy=hoyLocal();
+  const filtros=[$("#his-u").value&&"usuario: "+$("#his-u").value,$("#his-a").value&&"acción: "+$("#his-a").value,$("#his-d").value&&"desde "+$("#his-d").value,$("#his-h").value&&"hasta "+$("#his-h").value,$("#his-q").value&&"búsqueda: "+$("#his-q").value].filter(Boolean).join(" · ");
+  const hoja={nombre:"Historial", titulo:"KOYASAN FOODS · Historial de movimientos",
+    sub:["Generado el "+ahora.toLocaleDateString("es-ES")+" a las "+ahora.toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"})+" por "+quienSoy()+" · "+f.length+" movimientos"+(filtros?" · Filtros: "+filtros:"")],
+    cab:[{t:"Nº",w:6,tipo:"ent"},{t:"Fecha y hora",w:17,tipo:"fechahora"},{t:"Usuario",w:20},{t:"Acción",w:28},{t:"Detalle",w:80,tipo:"nota"}],
+    filas:f.map((x,i)=>[i+1,fechaHoraSerial(x.fecha),x.usuario||"",x.accion||"",x.detalle||""])};
+  const blob=xlsxPro([hoja],{empresa:"Koyasan Foods",generado:ahora.toLocaleDateString("es-ES"),titulo:"Historial Koyasan "+hoy,autor:quienSoy()});
+  const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="Historial-Koyasan-"+hoy+".xlsx"; document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},2000);
+  toast("Historial descargado");
+};
+{ const _ra2=renderAll; renderAll=function(){ _ra2.apply(this,arguments); try{ renderHistorial(); }catch(_){ } }; }
+{ const _sa=startAdmin; startAdmin=function(){ const era=admOn; _sa.apply(this,arguments); if(!era) setTimeout(hisAuto,4000); }; }
+setTimeout(()=>{ if(admOn) hisAuto(); },6000);
 $("#btn-importar").onclick=async()=>{
   const btn=$("#btn-importar"), texto=$("#imp-texto").value;
   const out=$("#imp-resultado");
@@ -3270,7 +3408,7 @@ function renderProductos(){
     tb.appendChild(tr);
   });
   tb.querySelectorAll("[data-del]").forEach(b=>b.onclick=async()=>{
-    if(await confirmar("¿Eliminar este producto?")) db.collection("productos").doc(b.dataset.del).delete();
+    if(await confirmar("¿Eliminar este producto?")){ const pr=productos.find(x=>x.id===b.dataset.del); await db.collection("productos").doc(b.dataset.del).delete(); registrar("Producto eliminado", pr?pr.codigo+" · "+pr.nombre:b.dataset.del); }
   });
   tb.querySelectorAll("[data-min]").forEach(b=>b.onclick=async()=>{
     const p=productos.find(x=>x.id===b.dataset.min);
@@ -3299,7 +3437,7 @@ function renderUbicaciones(){
     tb.appendChild(tr);
   });
   tb.querySelectorAll("[data-del]").forEach(b=>b.onclick=async()=>{
-    if(await confirmar("¿Eliminar esta ubicación?")) db.collection("ubicaciones").doc(b.dataset.del).delete();
+    if(await confirmar("¿Eliminar esta ubicación?")){ const ub=ubicaciones.find(x=>x.id===b.dataset.del); await db.collection("ubicaciones").doc(b.dataset.del).delete(); registrar("Ubicación eliminada", ub?ub.codigo:b.dataset.del); }
   });
   const sel=$("select[name=ubicacion]");
   const libres = ubicaciones.filter(u=>!ocupadas.has(u.id));
@@ -4242,7 +4380,7 @@ init();
 <script>
 /* v26: si hay una versión más nueva publicada, recarga sola (evita copias viejas en caché) */
 (function(){
-  var APP_BUILD="v33";
+  var APP_BUILD="v34";
   if(location.protocol!=="https:"||!/github\.io$/.test(location.hostname)) return;
   fetch(location.pathname+"?nc="+Date.now(),{cache:"no-store"}).then(function(r){return r.text();}).then(function(t){
     var m=t.match(/var APP_BUILD="([^"]+)"/);
