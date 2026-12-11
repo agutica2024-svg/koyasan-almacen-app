@@ -17,7 +17,7 @@
     try{ localStorage.getItem("x"); st.push("almacenamiento=ok"); }catch(x){ st.push("almacenamiento=bloqueado"); }
     try{ st.push("poll="+(typeof poll)+" busy="+busy+" store="+(store===null?"null":typeof store)); }catch(x){ st.push("poll=sin definir (el script principal no arranco)"); }
     try{ var sc=document.scripts, k, t, ln, i2; for(k=0;k<sc.length;k++){ t=sc[k].textContent||""; if(t.length>100000){ ln=t.split("\n"); st.push("script"+k+" len="+t.length+" lineas="+ln.length); for(i2=1187;i2<=1189;i2++){ st.push("L"+(i2+1)+"="+JSON.stringify((ln[i2]||"").slice(0,70))); } } } var dl=document.documentElement.outerHTML.split("\n"); st.push("doc lineas="+dl.length+" D1189="+JSON.stringify((dl[1188]||"").slice(0,70))); }catch(x){ st.push("diag2 err "+x.message); }
-    st.push("version v32 (11/12/2026)");
+    st.push("version v33 (11/12/2026)");
     b.innerHTML='<p class="sub" style="margin:0 0 6px"><b>Diagnóstico de arranque</b></p><p class="sub" style="margin:0;word-break:break-word">'+esc(errs.join(" | ")||"sin errores de script")+'<br>'+esc(st.join(" · "))+'</p>';
   },6000);
 })();
@@ -771,7 +771,8 @@ body.cor-abierto{overflow:hidden}
       </div>
     </section>
     <section class="panel">
-      <h2>Registrado en el inventario</h2>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h2 style="margin:0">Registrado en el inventario</h2>
+      <button type="button" class="btn accent" id="btn-inv-excel">⬇ Descargar inventario en Excel</button></div>
       <div class="hint" id="inv-total"></div>
       <table id="t-inv"><thead><tr><th>Añadido</th><th>Quién</th><th>Producto</th><th>Lote</th><th>Ubicación</th><th>Cantidad</th><th>Caduca</th><th>Observación</th><th>Foto</th></tr></thead><tbody></tbody></table>
     </section>
@@ -1083,7 +1084,7 @@ HAR001;Harina de trigo;KG;25;1;50;SEC-P1-E1-1;L2409;2027-03-01;125"></textarea>
     <div class="hoja-ruta" id="hoja-ruta" style="display:none"></div>
   </div>
 
-<p class="hint" style="text-align:center;margin-top:28px">Koyasan Foods · versión v32 (11/12/2026) · FEFO automático · Producción cocina</p>
+<p class="hint" style="text-align:center;margin-top:28px">Koyasan Foods · versión v33 (11/12/2026) · FEFO automático · Producción cocina</p>
 </main>
 <div id="auditoria" style="display:none;position:fixed;inset:0;z-index:55;background:rgba(31,42,36,.5);align-items:center;justify-content:center;padding:18px">
   <div style="background:#fff;border-radius:18px;max-width:720px;width:100%;max-height:85vh;display:flex;flex-direction:column;box-shadow:var(--shadow)">
@@ -3091,6 +3092,126 @@ $("#f-inv").addEventListener("reset",()=>{ $("#inv-nuevo").style.display="none";
 { const _ri=renderInventario; renderInventario=function(){ _ri.apply(this,arguments); try{
   comboProd.sincronizar(); comboUbi.sincronizar();
   comboProd.refrescar(); comboUbi.refrescar(); actualizarMedidaInv(); }catch(_){ } }; }
+// ---- v33: Excel profesional del inventario (estilos, filtros, impresión) ----
+function xlsxPro(hojas,meta){
+  // hojas: [{nombre, titulo, sub:[...], cab:[{t,w,tipo}], filas:[[{v,s}|v]], total:[...], anchoTitulo}]
+  const enc=new TextEncoder(), x=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,"");
+  const col=n=>{ let s=""; n++; while(n>0){ const m=(n-1)%26; s=String.fromCharCode(65+m)+s; n=Math.floor((n-1)/26); } return s; };
+  // estilos: 0 normal · 1 título · 2 subtítulo · 3 cabecera · 4 texto · 5 número 0,00 · 6 entero · 7 fecha · 8 fecha-hora
+  // 9 estado rojo · 10 estado ámbar · 11 estado verde · 12 total etiqueta · 13 total número · 14 negrita · 15 texto cebra · 16 número cebra · 17 entero cebra · 18 fecha cebra · 19 fecha-hora cebra · 20 texto ajustado
+  const styles=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+<numFmts count="3"><numFmt numFmtId="164" formatCode="#,##0.00"/><numFmt numFmtId="165" formatCode="dd/mm/yyyy"/><numFmt numFmtId="166" formatCode="dd/mm/yyyy hh:mm"/></numFmts>
+<fonts count="8"><font><sz val="10"/><name val="Calibri"/></font><font><b/><sz val="16"/><color rgb="FFB01E32"/><name val="Calibri"/></font><font><i/><sz val="10"/><color rgb="FF595959"/><name val="Calibri"/></font><font><b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><b/><sz val="10"/><color rgb="FF9C0006"/><name val="Calibri"/></font><font><b/><sz val="10"/><color rgb="FF9C5700"/><name val="Calibri"/></font><font><b/><sz val="10"/><color rgb="FF006100"/><name val="Calibri"/></font><font><b/><sz val="10"/><name val="Calibri"/></font></fonts>
+<fills count="8"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFB01E32"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFC7CE"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFEB9C"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFC6EFCE"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE7E6E6"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF7F3F3"/></patternFill></fill></fills>
+<borders count="3"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FFD9D9D9"/></left><right style="thin"><color rgb="FFD9D9D9"/></right><top style="thin"><color rgb="FFD9D9D9"/></top><bottom style="thin"><color rgb="FFD9D9D9"/></bottom><diagonal/></border><border><left/><right/><top style="medium"><color rgb="FFB01E32"/></top><bottom style="medium"><color rgb="FFB01E32"/></bottom><diagonal/></border></borders>
+<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+<cellXfs count="21">
+<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
+<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>
+<xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/>
+<xf numFmtId="0" fontId="3" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment vertical="center"/></xf>
+<xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment vertical="center"/></xf>
+<xf numFmtId="3" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="165" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="166" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="0" fontId="4" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="0" fontId="5" fillId="4" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="0" fontId="6" fillId="5" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="0" fontId="7" fillId="6" borderId="2" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center"/></xf>
+<xf numFmtId="164" fontId="7" fillId="6" borderId="2" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center"/></xf>
+<xf numFmtId="0" fontId="7" fillId="0" borderId="0" xfId="0" applyFont="1"/>
+<xf numFmtId="0" fontId="0" fillId="7" borderId="1" xfId="0" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center"/></xf>
+<xf numFmtId="164" fontId="0" fillId="7" borderId="1" xfId="0" applyNumberFormat="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center"/></xf>
+<xf numFmtId="3" fontId="0" fillId="7" borderId="1" xfId="0" applyNumberFormat="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="165" fontId="0" fillId="7" borderId="1" xfId="0" applyNumberFormat="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="166" fontId="0" fillId="7" borderId="1" xfId="0" applyNumberFormat="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf>
+</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+  const TIPO={texto:[4,15],num:[5,16],ent:[6,17],fecha:[7,18],fechahora:[8,19],nota:[20,20]};
+  const celda=(ref,v,s)=>{
+    if(v===""||v==null) return `<c r="${ref}" s="${s}"/>`;
+    if(typeof v==="number"&&isFinite(v)) return `<c r="${ref}" s="${s}"><v>${v}</v></c>`;
+    return `<c r="${ref}" s="${s}" t="inlineStr"><is><t xml:space="preserve">${x(v)}</t></is></c>`;
+  };
+  const defNames=[];
+  const sheetXml=(h,idx)=>{
+    const nc=h.cab.length, last=col(nc-1); let r=0; const rows=[];
+    rows.push(`<row r="1" ht="26" customHeight="1">${celda("A1",h.titulo,1)}</row>`); r=1;
+    (h.sub||[]).forEach(t=>{ r++; rows.push(`<row r="${r}">${celda("A"+r,t,2)}</row>`); });
+    r++; rows.push(`<row r="${r}" ht="6" customHeight="1"/>`);
+    r++; const hr=r;
+    rows.push(`<row r="${r}" ht="30" customHeight="1">${h.cab.map((c,i)=>celda(col(i)+r,c.t,3)).join("")}</row>`);
+    h.filas.forEach((f,fi)=>{ r++; rows.push(`<row r="${r}">${f.map((c,i)=>{ const o=(c&&typeof c==="object")?c:{v:c}; const s=o.s!=null?o.s:TIPO[h.cab[i].tipo||"texto"][fi%2]; return celda(col(i)+r,o.v,s); }).join("")}</row>`); });
+    const finDatos=r;
+    if(h.total){ r++; rows.push(`<row r="${r}" ht="20" customHeight="1">${h.total.map((v,i)=>celda(col(i)+r,v,typeof v==="number"?13:12)).join("")}</row>`); }
+    const merges=[`<mergeCell ref="A1:${last}1"/>`].concat((h.sub||[]).map((t,i)=>`<mergeCell ref="A${i+2}:${last}${i+2}"/>`));
+    defNames.push(`<definedName name="_xlnm.Print_Titles" localSheetId="${idx}">'${x(h.nombre).replace(/'/g,"''")}'!$${hr}:$${hr}</definedName>`);
+    if(h.filas.length) defNames.push(`<definedName name="_xlnm._FilterDatabase" localSheetId="${idx}" hidden="1">'${x(h.nombre).replace(/'/g,"''")}'!$A$${hr}:$${last}$${finDatos}</definedName>`);
+    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:${last}${r}"/>
+<sheetViews><sheetView workbookViewId="0"${idx===0?' tabSelected="1"':''} showGridLines="0"><pane ySplit="${hr}" topLeftCell="A${hr+1}" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A${hr+1}" sqref="A${hr+1}"/></sheetView></sheetViews>
+<sheetFormatPr defaultRowHeight="16"/><cols>${h.cab.map((c,i)=>`<col min="${i+1}" max="${i+1}" width="${c.w||14}" customWidth="1"/>`).join("")}</cols>
+<sheetData>${rows.join("")}</sheetData>${h.filas.length?`<autoFilter ref="A${hr}:${last}${finDatos}"/>`:""}<mergeCells count="${merges.length}">${merges.join("")}</mergeCells>
+<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.6" header="0.25" footer="0.3"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/>
+<headerFooter><oddFooter>&amp;L&amp;8${x(meta.empresa)} · ${x(h.nombre)}&amp;C&amp;8Página &amp;P de &amp;N&amp;R&amp;8${x(meta.generado)}</oddFooter></headerFooter></worksheet>`;
+  };
+  const sheets=hojas.map(sheetXml);
+  const files=[
+    {name:"[Content_Types].xml",data:enc.encode(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>${hojas.map((h,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("")}</Types>`)},
+    {name:"_rels/.rels",data:enc.encode(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>`)},
+    {name:"docProps/core.xml",data:enc.encode(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${x(meta.titulo)}</dc:title><dc:creator>${x(meta.autor)}</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${new Date().toISOString().slice(0,19)}Z</dcterms:created></cp:coreProperties>`)},
+    {name:"xl/workbook.xml",data:enc.encode(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${hojas.map((h,i)=>`<sheet name="${x(h.nombre).slice(0,31)}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join("")}</sheets><definedNames>${defNames.join("")}</definedNames></workbook>`)},
+    {name:"xl/_rels/workbook.xml.rels",data:enc.encode(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${hojas.map((h,i)=>`<Relationship Id="rId${i+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join("")}<Relationship Id="rId${hojas.length+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`)},
+    {name:"xl/styles.xml",data:enc.encode(styles)}
+  ].concat(sheets.map((t,i)=>({name:`xl/worksheets/sheet${i+1}.xml`,data:enc.encode(t)})));
+  return zipStore(files);
+}
+function fechaSerial(iso){ if(!iso) return ""; const m=String(iso).match(/^(\d{4})-(\d{2})-(\d{2})/); if(!m) return ""; return (Date.UTC(+m[1],+m[2]-1,+m[3])-Date.UTC(1899,11,30))/86400000; }
+function fechaHoraSerial(iso){ if(!iso) return ""; const d=new Date(iso); if(isNaN(d)) return ""; return (Date.UTC(d.getFullYear(),d.getMonth(),d.getDate(),d.getHours(),d.getMinutes())-Date.UTC(1899,11,30))/86400000; }
+function excelInventario(){
+  const hoy=hoyLocal(), ahora=new Date(), quien=quienSoy();
+  const generado="Generado el "+ahora.toLocaleDateString("es-ES")+" a las "+ahora.toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"})+" por "+quien;
+  const zonaDe=u=>u?(ZONA_TXT[u.zona]||u.zona||""):"";
+  const lotes=entradas.filter(e=>restBase(e)>0).map(e=>({e,p:prodDe(e),u:ubicaciones.find(x=>x.id===e.id_ubicacion)})).filter(o=>o.p)
+    .sort((a,b)=>(zonaDe(a.u)).localeCompare(zonaDe(b.u),"es")||String(a.u?a.u.codigo:"").localeCompare(String(b.u?b.u.codigo:""),"es",{numeric:true})||a.p.nombre.localeCompare(b.p.nombre,"es"));
+  const dias=c=>c?Math.round((Date.UTC(...c.split("-").map((v,i)=>i===1?v-1:+v))-Date.UTC(...hoy.split("-").map((v,i)=>i===1?v-1:+v)))/86400000):null;
+  const estadoCad=d=>d==null?{v:"Sin fecha",s:10}:d<0?{v:"Caducado",s:9}:d<=7?{v:"Caduca pronto",s:10}:{v:"Correcto",s:11};
+  let totalBase=0;
+  const filas=lotes.map((o,i)=>{ const {e,p,u}=o, base=r3(restBase(e)), d=dias(e.fecha_caducidad); totalBase+=base;
+    return [i+1, p.codigo||"", p.nombre, zonaDe(u), u?u.codigo:"?", e.lote||"", fechaSerial(e.fecha_caducidad), d==null?"":d, estadoCad(d),
+      base, p.unidad||"", r3(base/perCaja(p)), r3(base/(p.cantidad||1)), e.origen==="inventario"?"Inventario real":"Entrada de mercancía",
+      fechaHoraSerial(e.creado||e.fecha_entrada), e.usuario||"", e.observacion||""]; });
+  const hoja1={nombre:"Inventario detallado", titulo:"KOYASAN FOODS · Inventario del almacén",
+    sub:[generado+" · "+lotes.length+" lotes con stock en "+new Set(lotes.map(o=>o.u&&o.u.id)).size+" ubicaciones",
+         "Estado de caducidad: Caducado (rojo) · Caduca en 7 días o menos (ámbar) · Correcto (verde). Ordenado por zona y ubicación."],
+    cab:[{t:"Nº",w:5,tipo:"ent"},{t:"Código",w:10},{t:"Producto",w:28},{t:"Zona",w:14},{t:"Ubicación",w:16},{t:"Lote",w:13},{t:"Caducidad",w:12,tipo:"fecha"},{t:"Días hasta caducar",w:10,tipo:"ent"},{t:"Estado",w:14},
+         {t:"Cantidad",w:11,tipo:"num"},{t:"Unidad",w:8},{t:"Cajas",w:9,tipo:"num"},{t:"Envases",w:9,tipo:"num"},{t:"Origen",w:21},{t:"Fecha de registro",w:16,tipo:"fechahora"},{t:"Registrado por",w:16},{t:"Observación",w:30,tipo:"nota"}],
+    filas, total:["","","TOTAL: "+lotes.length+" lotes","","","","","","","","","","","","","",""]};
+  // resumen por producto
+  const porProd=new Map(); lotes.forEach(o=>{ const k=o.p.id; if(!porProd.has(k)) porProd.set(k,{p:o.p,base:0,n:0,cad:null,ubis:new Set()}); const r=porProd.get(k); r.base+=restBase(o.e); r.n++; if(o.e.fecha_caducidad&&(!r.cad||o.e.fecha_caducidad<r.cad)) r.cad=o.e.fecha_caducidad; if(o.u) r.ubis.add(o.u.codigo); });
+  productos.forEach(p=>{ if(!porProd.has(p.id)) porProd.set(p.id,{p,base:0,n:0,cad:null,ubis:new Set()}); });
+  const res=[...porProd.values()].sort((a,b)=>a.p.nombre.localeCompare(b.p.nombre,"es"));
+  const filas2=res.map((r,i)=>{ const min=+r.p.stock_minimo||0, base=r3(r.base), d=dias(r.cad);
+    const est=base<=0?{v:"Sin stock",s:9}:(min>0&&base<min)?{v:"Bajo mínimo",s:10}:{v:"Correcto",s:11};
+    return [i+1,r.p.codigo||"",r.p.nombre,r.p.unidad||"",r.n,base,r3(base/perCaja(r.p)),min,r3(base-min),est,fechaSerial(r.cad),d==null?"":d,[...r.ubis].join(", ")]; });
+  const hoja2={nombre:"Resumen por producto", titulo:"KOYASAN FOODS · Resumen de stock por producto",
+    sub:[generado+" · "+res.length+" productos en catálogo · "+res.filter(r=>r.base<=0).length+" sin stock · "+res.filter(r=>r.base>0&&(+r.p.stock_minimo||0)>0&&r.base<(+r.p.stock_minimo)).length+" bajo mínimo"],
+    cab:[{t:"Nº",w:5,tipo:"ent"},{t:"Código",w:10},{t:"Producto",w:30},{t:"Unidad",w:8},{t:"Nº lotes",w:9,tipo:"ent"},{t:"Stock total",w:12,tipo:"num"},{t:"Cajas",w:10,tipo:"num"},{t:"Stock mínimo",w:12,tipo:"num"},{t:"Diferencia con mínimo",w:13,tipo:"num"},{t:"Estado",w:14},{t:"Caducidad más próxima",w:13,tipo:"fecha"},{t:"Días",w:8,tipo:"ent"},{t:"Ubicaciones",w:36,tipo:"nota"}],
+    filas:filas2, total:["","","TOTAL: "+res.length+" productos","",lotes.length,"","","","","","","",""]};
+  // por ubicación (hoja de recuento para imprimir)
+  const filas3=lotes.map(o=>[zonaDe(o.u),o.u?o.u.codigo:"?",o.p.codigo||"",o.p.nombre,o.e.lote||"",fechaSerial(o.e.fecha_caducidad),r3(restBase(o.e)),o.p.unidad||"","",""]);
+  const hoja3={nombre:"Hoja de recuento", titulo:"KOYASAN FOODS · Hoja de recuento físico",
+    sub:[generado+" · Imprime esta hoja, recorre el almacén y anota en «Contado» lo que hay realmente.","Firma del responsable: ______________________________      Fecha del recuento: ____ / ____ / ________"],
+    cab:[{t:"Zona",w:14},{t:"Ubicación",w:16},{t:"Código",w:10},{t:"Producto",w:30},{t:"Lote",w:13},{t:"Caducidad",w:12,tipo:"fecha"},{t:"Stock en sistema",w:12,tipo:"num"},{t:"Unidad",w:8},{t:"Contado",w:12},{t:"Observación",w:28,tipo:"nota"}],
+    filas:filas3};
+  const blob=xlsxPro([hoja1,hoja2,hoja3],{empresa:"Koyasan Foods",generado:ahora.toLocaleDateString("es-ES"),titulo:"Inventario Koyasan Foods "+hoy,autor:quien});
+  const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="Inventario-Koyasan-"+hoy+".xlsx"; document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},2000);
+  registrar("Inventario exportado a Excel", lotes.length+" lotes · "+res.length+" productos");
+  toast("Excel del inventario descargado");
+}
+$("#btn-inv-excel").onclick=()=>{ if(!entradas.length&&!productos.length){ toast("Todavía no hay inventario que exportar."); return; } excelInventario(); };
+
 $("#btn-importar").onclick=async()=>{
   const btn=$("#btn-importar"), texto=$("#imp-texto").value;
   const out=$("#imp-resultado");
@@ -4121,7 +4242,7 @@ init();
 <script>
 /* v26: si hay una versión más nueva publicada, recarga sola (evita copias viejas en caché) */
 (function(){
-  var APP_BUILD="v32";
+  var APP_BUILD="v33";
   if(location.protocol!=="https:"||!/github\.io$/.test(location.hostname)) return;
   fetch(location.pathname+"?nc="+Date.now(),{cache:"no-store"}).then(function(r){return r.text();}).then(function(t){
     var m=t.match(/var APP_BUILD="([^"]+)"/);
