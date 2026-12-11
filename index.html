@@ -17,7 +17,7 @@
     try{ localStorage.getItem("x"); st.push("almacenamiento=ok"); }catch(x){ st.push("almacenamiento=bloqueado"); }
     try{ st.push("poll="+(typeof poll)+" busy="+busy+" store="+(store===null?"null":typeof store)); }catch(x){ st.push("poll=sin definir (el script principal no arranco)"); }
     try{ var sc=document.scripts, k, t, ln, i2; for(k=0;k<sc.length;k++){ t=sc[k].textContent||""; if(t.length>100000){ ln=t.split("\n"); st.push("script"+k+" len="+t.length+" lineas="+ln.length); for(i2=1187;i2<=1189;i2++){ st.push("L"+(i2+1)+"="+JSON.stringify((ln[i2]||"").slice(0,70))); } } } var dl=document.documentElement.outerHTML.split("\n"); st.push("doc lineas="+dl.length+" D1189="+JSON.stringify((dl[1188]||"").slice(0,70))); }catch(x){ st.push("diag2 err "+x.message); }
-    st.push("version v30 (11/12/2026)");
+    st.push("version v31 (11/12/2026)");
     b.innerHTML='<p class="sub" style="margin:0 0 6px"><b>Diagnóstico de arranque</b></p><p class="sub" style="margin:0;word-break:break-word">'+esc(errs.join(" | ")||"sin errores de script")+'<br>'+esc(st.join(" · "))+'</p>';
   },6000);
 })();
@@ -587,6 +587,16 @@ body.cor-abierto{overflow:hidden}
 .combo-aviso{font-size:12.5px;margin-top:5px;color:var(--warn,#b54);display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .combo-aviso:empty{display:none}
 .combo-aviso .btn{padding:5px 10px;font-size:12.5px}
+
+/* v31: tabla de inventario real en móvil */
+@media (max-width:700px){
+  #t-inv thead{display:none}
+  #t-inv tr{display:grid;grid-template-columns:1fr 1fr;gap:3px 10px;padding:10px 0;border-bottom:1px solid var(--line)}
+  #t-inv td{border:0!important;padding:0!important}
+  #t-inv td[data-l="Producto"],#t-inv td[data-l="Observación"]{grid-column:1/-1}
+  #t-inv td[data-l]::before{content:attr(data-l)": ";font-size:11px;color:var(--muted,#667)}
+  #t-inv td[data-l="Observación"]:empty{display:none}
+}
 </style>
 </head>
 <body>
@@ -721,7 +731,9 @@ body.cor-abierto{overflow:hidden}
   <div class="view" id="v-inventario">
     <section class="panel">
       <h2>Inventario real del almacén</h2>
-      <p class="hint">Recorre el almacén y registra lo que hay de verdad en cada ubicación: foto, producto, lote, caducidad y cantidad. Lo que guardes aquí pasa a ser el stock real.</p>
+      <p class="hint">Recorre el almacén y registra lo que hay de verdad en cada ubicación. Pulsa el botón, rellena todo en un solo paso y guarda: lo que guardes pasa a ser el stock real.</p>
+      <button type="button" class="btn accent" id="inv-abrir" style="font-size:16px;padding:12px 18px">+ Añadir producto al inventario</button>
+      <div id="inv-caja" style="display:none;margin-top:14px;border:1px solid var(--line);border-radius:14px;padding:14px">
       <form id="f-inv" class="grid">
         <div style="grid-column:1/-1"><label>Foto del producto y del lote</label>
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
@@ -734,22 +746,34 @@ body.cor-abierto{overflow:hidden}
         </div>
         <div class="hint" id="ia-inv" style="grid-column:1/-1"></div>
         <div><label>Producto</label><select name="iproducto" required></select></div>
+        <div><label>Ubicación</label><select name="iubicacion" required></select></div>
         <div><label>Lote</label><input name="ilote" required></div>
         <div><label>Fecha de caducidad</label><input name="icaducidad" type="date" required></div>
         <div><label>Cantidad real contada</label><input name="icajas" type="number" min="0.001" step="any" required></div>
         <div><label>Medida</label><select name="imedida"></select></div>
-        <div><label>Ubicación</label><select name="iubicacion" required></select></div>
         <div><label>Fecha de registro</label><input name="ifecha" type="date"></div>
+        <div id="inv-nuevo" style="display:none;grid-column:1/-1;background:color-mix(in srgb,var(--accent) 6%,transparent);border:1px dashed var(--accent);border-radius:12px;padding:12px">
+          <b style="display:block;margin-bottom:8px">Producto nuevo: completa sus datos</b>
+          <div class="grid" style="margin:0">
+            <div><label>Cámara</label><select name="n_cam"><option value="SEC">Seco</option><option value="REF">Refrigerado</option><option value="CON">Congelado</option></select></div>
+            <div><label>Código (vacío = automático)</label><input name="n_codigo" placeholder="Automático"></div>
+            <div><label>Unidad</label><select name="n_unidad"><option>KG</option><option>Litros</option><option>Uds</option></select></div>
+            <div><label>Contenido de cada envase</label><input name="n_cont" type="number" min="0.001" step="any" value="1"></div>
+            <div><label>Envases por caja</label><input name="n_env" type="number" min="1" value="1"></div>
+            <div><label>Stock mínimo</label><input name="n_min" type="number" min="0" step="any" value="0"></div>
+          </div>
+        </div>
+        <div style="grid-column:1/-1"><label>Observación (opcional)</label><textarea name="iobs" rows="2" placeholder="Ej.: caja abierta, estantería de abajo, revisar etiqueta…" style="width:100%"></textarea></div>
       </form>
       <div class="hint" id="hint-inv"></div>
-      <button class="btn accent" form="f-inv">Guardar y registrar otro</button>
-      <button class="btn ghost" type="button" id="inv-nuevo-prod">+ Producto nuevo</button>
-      <button class="btn ghost" type="button" id="inv-nueva-ubi">+ Ubicación nueva</button>
+      <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn accent" form="f-inv">Guardar y añadir otro</button>
+      <button class="btn ghost" type="button" id="inv-cerrar">Cerrar</button></div>
+      </div>
     </section>
     <section class="panel">
       <h2>Registrado en el inventario</h2>
       <div class="hint" id="inv-total"></div>
-      <table id="t-inv"><thead><tr><th>Producto</th><th>Lote</th><th>Ubic.</th><th>Cantidad</th><th>Caduca</th><th>Foto</th></tr></thead><tbody></tbody></table>
+      <table id="t-inv"><thead><tr><th>Añadido</th><th>Quién</th><th>Producto</th><th>Lote</th><th>Ubicación</th><th>Cantidad</th><th>Caduca</th><th>Observación</th><th>Foto</th></tr></thead><tbody></tbody></table>
     </section>
   </div>
 
@@ -1059,7 +1083,7 @@ HAR001;Harina de trigo;KG;25;1;50;SEC-P1-E1-1;L2409;2027-03-01;125"></textarea>
     <div class="hoja-ruta" id="hoja-ruta" style="display:none"></div>
   </div>
 
-<p class="hint" style="text-align:center;margin-top:28px">Koyasan Foods · versión v30 (11/12/2026) · FEFO automático · Producción cocina</p>
+<p class="hint" style="text-align:center;margin-top:28px">Koyasan Foods · versión v31 (11/12/2026) · FEFO automático · Producción cocina</p>
 </main>
 <div id="auditoria" style="display:none;position:fixed;inset:0;z-index:55;background:rgba(31,42,36,.5);align-items:center;justify-content:center;padding:18px">
   <div style="background:#fff;border-radius:18px;max-width:720px;width:100%;max-height:85vh;display:flex;flex-direction:column;box-shadow:var(--shadow)">
@@ -2938,13 +2962,13 @@ function combo(sel,cfg){
   const norm=t=>String(t||"").trim().toLowerCase();
   const buscar=()=>{
     const t=norm(inp.value), it=cfg.lista();
-    if(!t){ sel.value=""; aviso.innerHTML=""; return; }
+    if(!t){ sel.value=""; aviso.innerHTML=""; if(cfg.alCambiar) cfg.alCambiar(false); return; }
     const o=it.find(o=>norm(o.txt)===t)||it.find(o=>(o.alias||[]).some(a=>norm(a)===t));
-    if(o){ sel.value=o.id; aviso.innerHTML=""; sel.dispatchEvent(new Event("change",{bubbles:true})); return; }
+    if(o){ sel.value=o.id; aviso.innerHTML=""; if(cfg.alCambiar) cfg.alCambiar(false); sel.dispatchEvent(new Event("change",{bubbles:true})); return; }
     sel.value="";
     const extra=cfg.noLibre?cfg.noLibre(inp.value.trim()):"";
-    aviso.innerHTML=(extra||"No existe todavía.")+(extra?"":` <button type="button" class="btn ghost small">${esc(cfg.etiquetaCrear(inp.value.trim()))}</button>`);
-    const b=aviso.querySelector("button"); if(b) b.onclick=()=>cfg.crear(inp.value.trim());
+    aviso.innerHTML=extra||cfg.avisoNuevo(inp.value.trim());
+    if(cfg.alCambiar) cfg.alCambiar(!extra);
   };
   inp.addEventListener("input",e=>{ e.stopPropagation(); buscar(); });
   inp.addEventListener("change",e=>{ e.stopPropagation(); buscar(); });
@@ -2953,9 +2977,10 @@ function combo(sel,cfg){
       dl.innerHTML=cfg.lista().map(o=>`<option value="${esc(o.txt)}">`).join("");
       if(!forzar && document.activeElement===inp) return;
       const o=cfg.lista().find(o=>o.id===sel.value);
-      if(o){ inp.value=o.txt; aviso.innerHTML=""; } else if(forzar||!aviso.innerHTML) inp.value="";
+      if(o){ inp.value=o.txt; aviso.innerHTML=""; if(cfg.alCambiar) cfg.alCambiar(false); } else if(cfg.lista().some(x=>x.txt===inp.value)) inp.value="";
     },
     elegir(id){ sel.value=id; api.refrescar(true); sel.dispatchEvent(new Event("change",{bubbles:true})); },
+    sincronizar(){ const t=norm(inp.value); if(!t){ sel.selectedIndex=-1; return; } const it=cfg.lista(); const o=it.find(o=>norm(o.txt)===t)||it.find(o=>(o.alias||[]).some(a=>norm(a)===t)); if(o) sel.value=o.id; else sel.selectedIndex=-1; },
     inp
   };
   sel.closest("form").addEventListener("input",e=>{ if(e.target!==inp) api.refrescar(true); });
@@ -3009,21 +3034,53 @@ function modalNuevoProducto(texto){
 const comboProd=combo($("#f-inv [name=iproducto]"),{
   placeholder:"Nombre o código",
   lista:()=>[...productos].sort(porNombre).map(p=>({id:p.id, txt:p.nombre+" · "+p.codigo, alias:[p.nombre,p.codigo]})),
-  etiquetaCrear:t=>"+ Crear producto «"+t+"»",
-  crear:t=>modalNuevoProducto(t)
+  avisoNuevo:t=>"Producto nuevo «"+esc(t)+"»: completa sus datos más abajo y se creará al guardar.",
+  alCambiar:nuevo=>{ $("#inv-nuevo").style.display=nuevo?"":"none"; }
 });
 const comboUbi=combo($("#f-inv [name=iubicacion]"),{
   placeholder:"Ej. SEC-P1-E2-3",
   lista:()=>{ const oc=loteLibreSet(); return ubicaciones.filter(u=>!oc.has(u.id)).sort(porCodigo).map(u=>({id:u.id, txt:u.codigo})); },
   noLibre:t=>{ const u=ubicaciones.find(x=>x.codigo.toLowerCase()===t.toLowerCase()); return u?"La ubicación "+esc(u.codigo)+" ya está ocupada por otro lote. Elige otra libre.":""; },
-  etiquetaCrear:t=>RE_UBI.test(t)?"+ Crear ubicación "+t.toUpperCase():"+ Crear ubicación nueva",
-  crear:async t=>{ if(RE_UBI.test(t)){ try{ const id=await crearUbicacion(t); renderInventario(); comboUbi.elegir(id); toast("Ubicación creada y elegida"); }catch(e){ toast(e.message); } } else modalNuevaUbicacion(t); }
+  avisoNuevo:t=>RE_UBI.test(t)?"Ubicación nueva "+esc(t.toUpperCase())+": se creará al guardar.":"No existe. Escribe el código así: zona-pasillo-estantería-posición, por ejemplo SEC-P1-E2-3."
 });
-$("#inv-nuevo-prod").onclick=()=>modalNuevoProducto(comboProd.inp.value&&!$("#f-inv [name=iproducto]").value?comboProd.inp.value.trim():"");
-$("#inv-nueva-ubi").onclick=()=>modalNuevaUbicacion(comboUbi.inp.value.trim());
+$("#inv-abrir").onclick=()=>{ $("#inv-caja").style.display=""; $("#inv-abrir").style.display="none"; setTimeout(()=>comboProd.inp.focus(),50); };
+$("#inv-cerrar").onclick=()=>{ $("#inv-caja").style.display="none"; $("#inv-abrir").style.display=""; };
+// Al guardar: si el producto o la ubicación son nuevos, se crean primero y luego se guarda el lote
+$("#f-inv").addEventListener("submit", async e=>{
+  const form=e.target, sp=form.querySelector("[name=iproducto]"), su=form.querySelector("[name=iubicacion]");
+  const tp=comboProd.inp.value.trim(), tu=comboUbi.inp.value.trim();
+  if(sp.value&&su.value) return; // todo existe: sigue el guardado normal
+  e.preventDefault(); e.stopImmediatePropagation(); if(!ready) return;
+  try{
+    if(!tp) throw new Error("Escribe el producto.");
+    if(!tu) throw new Error("Escribe la ubicación.");
+    if(!su.value){
+      const ocu=ubicaciones.find(x=>x.codigo.toLowerCase()===tu.toLowerCase());
+      if(ocu) throw new Error("La ubicación "+ocu.codigo+" ya está ocupada por otro lote.");
+      if(!RE_UBI.test(tu)) throw new Error("La ubicación debe escribirse como SEC-P1-E2-3.");
+    }
+    const lote=String(form.querySelector("[name=ilote]").value||"").trim(), cad=form.querySelector("[name=icaducidad]").value, cant=parseFloat(form.querySelector("[name=icajas]").value);
+    if(!lote||!cad||!(cant>0)) throw new Error("Rellena lote, caducidad y cantidad.");
+    if(!sp.value){
+      if(productos.some(p=>String(p.nombre).toLowerCase()===tp.toLowerCase())) throw new Error("Ya hay un producto con ese nombre.");
+      const g=n=>form.querySelector(`[name=${n}]`).value;
+      const codigo=(String(g("n_codigo")).trim()||spSiguiente(g("n_cam"))).toUpperCase();
+      if(productos.some(p=>String(p.codigo).toUpperCase()===codigo)) throw new Error("El código "+codigo+" ya existe.");
+      const c=parseFloat(String(g("n_cont")).replace(",",".")), en=parseInt(g("n_env"),10);
+      if(!(c>0)) throw new Error("El contenido del envase debe ser mayor que 0.");
+      if(!(en>=1)) throw new Error("Los envases por caja deben ser 1 o más.");
+      const r=await db.collection("productos").add({codigo,nombre:tp,unidad:g("n_unidad"),cantidad:c,envases_por_caja:en,stock_minimo:parseFloat(g("n_min"))||0,id_proveedor:"",precio:0,creado:new Date().toISOString()});
+      registrar("Producto creado", codigo+" · "+tp+" (desde Inventario real)");
+      renderInventario(); comboProd.elegir(r.id);
+    }
+    if(!su.value){ const id=await crearUbicacion(tu); renderInventario(); comboUbi.elegir(id); }
+    form.querySelector("[name=icajas]").value=String(cant);
+    form.requestSubmit();
+  }catch(err){ toast(err.message||"No se pudo guardar."); }
+}, true);
+$("#f-inv").addEventListener("reset",()=>{ $("#inv-nuevo").style.display="none"; });
 { const _ri=renderInventario; renderInventario=function(){ _ri.apply(this,arguments); try{
-  if(!comboProd.inp.value.trim()) $("#f-inv [name=iproducto]").selectedIndex=-1;
-  if(!comboUbi.inp.value.trim()) $("#f-inv [name=iubicacion]").selectedIndex=-1;
+  comboProd.sincronizar(); comboUbi.sincronizar();
   comboProd.refrescar(); comboUbi.refrescar(); actualizarMedidaInv(); }catch(_){ } }; }
 $("#btn-importar").onclick=async()=>{
   const btn=$("#btn-importar"), texto=$("#imp-texto").value;
@@ -3695,12 +3752,12 @@ function renderInventario(){
   su.innerHTML=ubicaciones.filter(u=>!oc.has(u.id)).sort(porCodigo).map(u=>`<option value="${u.id}">${esc(u.codigo)}</option>`).join("")||`<option value="">Sin ubicaciones libres</option>`;
   if(uv) su.value=uv;
   actualizarMedidaInv();
-  const lista=entradas.filter(e=>e.origen==="inventario").sort((a,b)=>String(b.fecha_entrada).localeCompare(String(a.fecha_entrada)));
+  const lista=entradas.filter(e=>e.origen==="inventario").sort((a,b)=>String(b.creado||b.fecha_entrada).localeCompare(String(a.creado||a.fecha_entrada)));
   $("#inv-total").textContent=lista.length?(lista.length+" lote(s) registrados en el inventario"):"Todavía no has registrado nada en el inventario.";
   const tb=$("#t-inv tbody"); tb.innerHTML="";
   lista.slice(0,50).forEach(e=>{
     const p=prodDe(e), tr=document.createElement("tr");
-    tr.innerHTML=`<td>${esc(p?p.nombre:"?")}</td><td>${esc(e.lote)}</td><td>${ubiTxt(e.id_ubicacion)}</td><td>${p?fmtStock(restBase(e),p):"?"}</td><td>${fmtDate(e.fecha_caducidad)}</td><td>${e.foto?`<button class="btn ghost" data-foto="${esc(e.foto)}">Ver foto</button>`:""}</td>`;
+    tr.innerHTML=`<td data-l="Añadido">${fmtFechaHora(e.creado||e.fecha_entrada)}</td><td data-l="Quién">${esc(e.usuario||"—")}</td><td data-l="Producto"><b>${esc(p?p.nombre:"?")}</b></td><td data-l="Lote">${esc(e.lote)}</td><td data-l="Ubicación">${ubiTxt(e.id_ubicacion)}</td><td data-l="Cantidad">${p?fmtStock(restBase(e),p):"?"}</td><td data-l="Caduca">${fmtDate(e.fecha_caducidad)}</td><td data-l="Observación">${esc(e.observacion||"")}</td><td>${e.foto?`<button class="btn ghost" data-foto="${esc(e.foto)}">Ver foto</button>`:""}</td>`;
     tb.appendChild(tr);
   });
   tb.querySelectorAll("[data-foto]").forEach(b=>b.onclick=()=>verFoto(b.dataset.foto));
@@ -3722,9 +3779,10 @@ $("#f-inv").addEventListener("submit", async e=>{
   await db.collection("entradas").add({
     id_producto:idProd, id_ubicacion:idUbi, lote, fecha_caducidad:f.get("icaducidad"),
     cantidad_cajas:cajas, cantidad_restante:cajas, recibido_base:base, restante_base:base,
-    albaran:"", id_proveedor:(p&&p.id_proveedor)||"", fecha_entrada:fechaEnt, origen:"inventario", ...(fotoId?{foto:fotoId}:{})
+    albaran:"", id_proveedor:(p&&p.id_proveedor)||"", fecha_entrada:fechaEnt, origen:"inventario", ...(fotoId?{foto:fotoId}:{}),
+    usuario:quienSoy(), creado:new Date().toISOString(), observacion:String(f.get("iobs")||"").trim()
   });
-  registrar("Inventario registrado", p.nombre+" · lote "+lote+" · "+fmtStock(base,p));
+  registrar("Inventario registrado", p.nombre+" · lote "+lote+" · "+fmtStock(base,p)+" · "+((ubicaciones.find(u=>u.id===idUbi)||{}).codigo||"")+(String(f.get("iobs")||"").trim()?" · obs: "+String(f.get("iobs")).trim():""));
   e.target.reset(); $("#f-inv [name=ifecha]").value=hoyLocal(); fotoPrevInv(); renderInventario();
   toast("Guardado. Puedes registrar el siguiente");
 });
@@ -4046,7 +4104,7 @@ init();
 <script>
 /* v26: si hay una versión más nueva publicada, recarga sola (evita copias viejas en caché) */
 (function(){
-  var APP_BUILD="v30";
+  var APP_BUILD="v31";
   if(location.protocol!=="https:"||!/github\.io$/.test(location.hostname)) return;
   fetch(location.pathname+"?nc="+Date.now(),{cache:"no-store"}).then(function(r){return r.text();}).then(function(t){
     var m=t.match(/var APP_BUILD="([^"]+)"/);
